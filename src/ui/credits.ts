@@ -18,7 +18,7 @@ export function renderCredits(): HTMLElement {
     h('p', { class: 'by' }, 'by ', h('a', { href: AUTHOR_URL, target: '_blank', rel: 'noopener' }, `@${AUTHOR_HANDLE}`)),
     h('p', null, 'Fan-made concept. Not affiliated with Tesla.'),
     h('p', null, `Built with ${AI_MODEL}, ${LIBRARIES.join(', ')}.`),
-    h('ul', null, ...rows.map((r) => h('li', null, `${r.title} — ${r.author} · ${r.licence} · `,
+    h('ul', null, ...rows.map((r) => h('li', null, `${r.title}, ${r.author} · ${r.licence} · `,
       /^https?:/.test(r.source) ? h('a', { href: r.source, target: '_blank', rel: 'noopener' }, 'source') : r.source))),
   );
 }

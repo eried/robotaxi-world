@@ -29,10 +29,10 @@ export const TRAIT_INFO: Record<Trait, { label: string; icon: string }> = {
 };
 
 export const VEHICLE_INFO: Record<VehicleType, { label: string; blurb: string; model: string }> = {
-  cab: { label: 'Cybercab', blurb: 'Two seats, always on time.', model: 'cab' },
-  van: { label: 'Robovan', blurb: 'Group rides. Loves tourists and campuses.', model: 'van' },
-  semi: { label: 'Semi', blurb: 'Freight miles. Strongest in port cities.', model: 'semi' },
-  optimus: { label: 'Optimus', blurb: 'Depot automation. Boosts the whole city fleet.', model: 'optimus' },
+  cab: { label: 'Cybercab', blurb: 'Two seats. No steering wheel.', model: 'cab' },
+  van: { label: 'Robovan', blurb: 'Lots of seats. Best in tourist and campus cities.', model: 'van' },
+  semi: { label: 'Semi', blurb: 'Moves freight. Best in port cities.', model: 'semi' },
+  optimus: { label: 'Optimus', blurb: 'Works the depot. Every car in the city earns more.', model: 'optimus' },
 };
 
 export const SKILL_INFO: Record<SkillId, { label: string; blurb: string }> = {
@@ -43,7 +43,7 @@ export const SKILL_INFO: Record<SkillId, { label: string; blurb: string }> = {
   port: { label: 'Dock Logistics', blurb: 'Learned from miles in port cities.' },
   campus: { label: 'Pedestrian Flow', blurb: 'Learned from miles in campus cities.' },
   highway: { label: 'Highway Merge', blurb: 'Learned from miles on completed corridors.' },
-  fleet: { label: 'Fleet Learning', blurb: 'Every mile teaches every car. Boosts all cities.' },
+  fleet: { label: 'Fleet Learning', blurb: 'Every mile teaches every car. Works everywhere.' },
 };
 
 export const CONTINENTS: Record<ContinentId, string> = {
@@ -130,21 +130,21 @@ export const CORRIDORS: Corridor[] = [
 export interface CodexEntry { id: string; traits: [Trait, Trait]; name: string; text: string }
 
 export const CODEX: CodexEntry[] = [
-  { id: 'snow-hills', traits: ['snow', 'hills'], name: 'Switchback Snowline', text: 'Chains? Never needed. The fleet reads the slope.' },
-  { id: 'snow-tourist', traits: ['snow', 'tourist'], name: 'Ski Shuttle', text: 'Boots, boards and a warm cabin at the lift.' },
-  { id: 'snow-nightlife', traits: ['snow', 'nightlife'], name: 'Frost Nights', text: 'Neon on fresh snow. Every ride home is cosy.' },
-  { id: 'snow-port', traits: ['snow', 'port'], name: 'Icebreaker Docks', text: 'Freight moves even when the harbour steams.' },
-  { id: 'snow-campus', traits: ['snow', 'campus'], name: 'Winter Term', text: 'No one walks to the 8 a.m. lecture in a blizzard now.' },
-  { id: 'hills-tourist', traits: ['hills', 'tourist'], name: 'Scenic Ridge', text: 'The fleet slows down at the viewpoints. On purpose.' },
-  { id: 'hills-nightlife', traits: ['hills', 'nightlife'], name: 'Hilltop Lights', text: 'The city glitters below every late ride.' },
-  { id: 'hills-port', traits: ['hills', 'port'], name: 'Harbour Heights', text: 'Steep streets, smooth stops, sea views.' },
-  { id: 'hills-campus', traits: ['hills', 'campus'], name: 'Lab on the Hill', text: 'Researchers ride up; ideas roll down.' },
-  { id: 'tourist-nightlife', traits: ['tourist', 'nightlife'], name: 'Neon Postcard', text: 'Sightseeing that never closes.' },
-  { id: 'tourist-port', traits: ['tourist', 'port'], name: 'Cruise Terminal', text: 'Three thousand guests, zero queues.' },
-  { id: 'tourist-campus', traits: ['tourist', 'campus'], name: 'Museum Mile', text: 'Students and visitors share the same smart routes.' },
+  { id: 'snow-hills', traits: ['snow', 'hills'], name: 'Switchback Snowline', text: 'Icy hairpins at 3 a.m. and nobody at the wheel to panic.' },
+  { id: 'snow-tourist', traits: ['snow', 'tourist'], name: 'Ski Shuttle', text: 'Drops you at the lift with the seats already warm.' },
+  { id: 'snow-nightlife', traits: ['snow', 'nightlife'], name: 'Frost Nights', text: 'Home from the bar at minus 20 without waiting outside.' },
+  { id: 'snow-port', traits: ['snow', 'port'], name: 'Icebreaker Docks', text: 'The harbour freezes over and the trucks keep going.' },
+  { id: 'snow-campus', traits: ['snow', 'campus'], name: 'Winter Term', text: 'Nobody walks to the 8 a.m. lecture in a blizzard anymore.' },
+  { id: 'hills-tourist', traits: ['hills', 'tourist'], name: 'Scenic Ridge', text: 'The car stops at every viewpoint. Somebody put that in the config.' },
+  { id: 'hills-nightlife', traits: ['hills', 'nightlife'], name: 'Hilltop Lights', text: 'Late rides up the hill with the whole city lit up below.' },
+  { id: 'hills-port', traits: ['hills', 'port'], name: 'Harbour Heights', text: 'Steep streets down to the water. Handbrake not included.' },
+  { id: 'hills-campus', traits: ['hills', 'campus'], name: 'Lab on the Hill', text: 'Researchers ride up, the car drives itself back down.' },
+  { id: 'tourist-nightlife', traits: ['tourist', 'nightlife'], name: 'Neon Postcard', text: 'Sightseeing at 2 a.m., since nobody has to drive.' },
+  { id: 'tourist-port', traits: ['tourist', 'port'], name: 'Cruise Terminal', text: 'Three thousand people off one ship and no taxi line.' },
+  { id: 'tourist-campus', traits: ['tourist', 'campus'], name: 'Museum Mile', text: 'Students and tourists on the same routes. Nobody gets lost.' },
   { id: 'nightlife-port', traits: ['nightlife', 'port'], name: 'Night Shift Harbour', text: 'The docks and the clubs keep the same hours.' },
-  { id: 'nightlife-campus', traits: ['nightlife', 'campus'], name: 'Finals Week', text: 'Late study, later snacks, safe rides home.' },
-  { id: 'port-campus', traits: ['port', 'campus'], name: 'Maritime Academy', text: 'The next generation learns logistics from the fleet.' },
+  { id: 'nightlife-campus', traits: ['nightlife', 'campus'], name: 'Finals Week', text: 'The library closes at 2. The car is already outside.' },
+  { id: 'port-campus', traits: ['port', 'campus'], name: 'Maritime Academy', text: 'Logistics class, taught by the trucks.' },
 ];
 
 export const START_CITY_SUGGESTIONS = ['sfo', 'aus', 'lon', 'tyo', 'syd', 'sao'];

@@ -11,12 +11,12 @@
   header { display: flex; align-items: center; gap: 16px; padding: 16px 24px; position: sticky; top: 0; background: rgba(7, 11, 26, 0.92); z-index: 2; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
   h1 { font-size: 20px; margin: 0; color: var(--gold); }
   header p { margin: 0; color: var(--dim); flex: 1; }
-  .play { background: linear-gradient(180deg, #ffd27a, #e3a23a); color: #0b1226; border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 800; font-size: 15px; cursor: pointer; text-decoration: none; }
+  .play { background: #f2bd56; color: #0b1226; border: 0; padding: 12px 22px; font-weight: 800; font-size: 15px; cursor: pointer; text-decoration: none; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }
   main { position: relative; z-index: 1; padding: 8px 24px 40px; }
   h2 { font-size: 14px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--teal); margin: 22px 0 10px; }
   .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-  .cell { height: 210px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); position: relative; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+  .cell { height: 210px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); position: relative; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
   .cell:hover { border-color: rgba(242, 189, 86, 0.5); }
   .cell.is-picked { border: 2px solid var(--gold); background: rgba(242, 189, 86, 0.06); }
   .cell span { position: absolute; left: 12px; bottom: 10px; font-weight: 700; }

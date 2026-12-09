@@ -13,7 +13,7 @@ Each round: build the top item, run every test, then a fresh reviewer (a subagen
 
 ---
 
-## Round 1 — smallest playable loop
+## Round 1: smallest playable loop
 
 **Built:** globe with day/night line, clouds, atmosphere and city lights; 40 cities, 4 vehicles (Cybercab- and Robovan-style models of our own), 6 traits, 8 skills, corridors, continents, codex and a version restart; panels and charts; synthesised audio; three quality tiers; street view; balance fitted to target pacing.
 
@@ -49,7 +49,7 @@ Each round: build the top item, run every test, then a fresh reviewer (a subagen
 
 ---
 
-## Round 2 — make buying visible
+## Round 2: make buying visible
 
 **Built:**
 - Orbit-level fleet swarm: one gold comet per vehicle circling its city, in lanes by type, with a flash when bought.
@@ -90,7 +90,7 @@ One Vitest run straight after Playwright failed to start ("Cannot read propertie
 
 ---
 
-## Round 3 — tell owned cities apart, rebuild the robotaxi models
+## Round 3: tell owned cities apart, rebuild the robotaxi models
 
 **Built:**
 - **Dimmer unowned cities:** the night-lights texture no longer paints a bright metro cluster at every game city, so only owned cities (gold markers and traffic) glow at night.
@@ -236,3 +236,13 @@ Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 
 |---|---|---|---|
 | Car | 59 | 55 | 32 |
 | Phone | 60 | 57 | 47 |
+
+## Round 9: house style
+
+**Built** (user request: make it look less AI-made)
+- **UI:** square corners everywhere, solid panels instead of frosted glass, a flat gold title with no glow, flat buttons and bars, monospace labels instead of wide-tracked caps, and no staggered fade-ins.
+- **Copy** rewritten to read like the author's own READMEs: shorter, more direct, dry humour. The sparkles and three-part slogans are gone, and there are no em dashes anywhere.
+- **Guard:** `tests/unit/style.test.ts` fails on em dashes, `border-radius`, `backdrop-filter` or sparkle glyphs.
+- **Tooling:** the old "config" Vitest error was a stale `node_modules/.vite/vitest` cache. Delete that folder if it comes back.
+
+**Tests:** 69/69 unit; e2e pass, 0 errors. Car 60 avg / 60 p5, phone 60 / 57.

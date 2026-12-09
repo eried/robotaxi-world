@@ -11,7 +11,7 @@ export function fmt(n: number): string {
 }
 
 export function fmtTime(sec: number): string {
-  if (!Number.isFinite(sec)) return '—';
+  if (!Number.isFinite(sec)) return '∞';
   if (sec < 1) return 'now';
   if (sec < 60) return `${Math.ceil(sec)}s`;
   if (sec < 3600) return `${Math.floor(sec / 60)}m ${Math.floor(sec % 60)}s`;

@@ -151,9 +151,9 @@ export class App {
     const play = h('button', { class: 'btn btn--gold focusable', id: 'play', onclick: () => this.onPlay() }, hasSave ? 'Continue' : 'Play');
     t.append(
       h('div', { class: 'title__logo' },
-        h('div', { class: 'title__kicker' }, 'An autonomous fleet game'),
+        h('div', { class: 'title__kicker' }, 'A satirical robotaxi game'),
         h('div', { class: 'title__name' }, 'Robotaxi', h('br'), 'World'),
-        h('div', { class: 'title__tag' }, 'One gold cab. Forty cities. Every mile makes the fleet smarter.'),
+        h('div', { class: 'title__tag' }, 'Start with one gold cab and put the whole planet on autopilot.'),
       ),
       h('div', { class: 'title__actions' },
         play,
@@ -185,10 +185,10 @@ export class App {
     for (const id of START_CITY_SUGGESTIONS) {
       list.append(h('button', { class: 'btn focusable', 'data-city': id, onclick: () => this.pickStart(CITY_INDEX[id]) }, CITY_BY_ID[id].name));
     }
-    const go = h('button', { class: 'btn btn--gold focusable', id: 'start-here', disabled: true, onclick: () => this.confirmStart() }, 'Choose a city');
+    const go = h('button', { class: 'btn btn--gold focusable', id: 'start-here', disabled: true, onclick: () => this.confirmStart() }, 'Pick a city');
     p.append(
-      h('div', { class: 'picker__title' }, 'Where does your first cab start?'),
-      h('div', { class: 'picker__sub' }, 'Tap any city on the globe, or pick one below. Every city works.'),
+      h('div', { class: 'picker__title' }, 'Pick where your first cab starts'),
+      h('div', { class: 'picker__sub' }, 'Tap the globe or use the list. Any city works.'),
       list, go,
     );
     p.classList.remove('is-hidden');
@@ -229,8 +229,8 @@ export class App {
     const start = CITY_INDEX[s.startCity];
     this.select(start, true);
     if (fresh) {
-      this.toast(`Your first <b>Cybercab</b> is on the road in <b>${CITY_BY_ID[s.startCity].name}</b>.`);
-      setTimeout(() => this.toast('Rides finish on their own and pay <b>miles</b>. Spend them to grow.'), 2600);
+      this.toast(`Your first <b>Cybercab</b> is driving in <b>${CITY_BY_ID[s.startCity].name}</b>.`);
+      setTimeout(() => this.toast('Rides pay <b>miles</b>. Spend them on more cars.'), 2600);
     }
   }
 
@@ -311,7 +311,7 @@ export class App {
       btn.disabled = !ok;
       btn.classList.toggle('is-useless', useless);
       fill.style.width = `${Math.min(100, (s.miles / cost) * 100)}%`;
-      btn.title = useless ? 'Own a city where this skill applies first' : ok ? 'Buy' : `Ready in ${fmtTime((cost - s.miles) / Math.max(1e-9, totalIncome(s)))}`;
+      btn.title = useless ? 'Own a city that uses this first' : ok ? 'Buy' : `Ready in ${fmtTime((cost - s.miles) / Math.max(1e-9, totalIncome(s)))}`;
     });
     return btn;
   }
@@ -319,8 +319,8 @@ export class App {
   private renderCity(titles: HTMLElement, body: HTMLElement) {
     const s = this.state!;
     if (this.selected < 0) {
-      titles.append(h('div', { class: 'panel__eyebrow' }, 'Your network'), h('div', { class: 'panel__title' }, `${ownedCityIds(s).length} of 40 cities`),
-        h('div', { class: 'panel__sub' }, 'Tap a city on the globe to open it.'));
+      titles.append(h('div', { class: 'panel__eyebrow' }, 'Your cities'), h('div', { class: 'panel__title' }, `${ownedCityIds(s).length} of 40 cities`),
+        h('div', { class: 'panel__sub' }, 'Tap one on the globe to open it.'));
       for (const id of ownedCityIds(s)) {
         const c = CITY_BY_ID[id];
         const inc = h('div', { class: 'row__desc' });
@@ -335,7 +335,7 @@ export class App {
     const owned = c.id in s.cities;
     const sub = h('div', { class: 'panel__sub' });
     this.updaters.push(() => {
-      sub.textContent = owned ? `+${fmt(cityIncome(this.state!, c.id))} miles per second` : 'Not in your network yet';
+      sub.textContent = owned ? `+${fmt(cityIncome(this.state!, c.id))} miles per second` : 'Not yours yet';
     });
     titles.append(h('div', { class: 'panel__eyebrow' }, CONTINENTS[c.continent]), h('div', { class: 'panel__title' }, c.name), sub);
     body.append(h('div', { class: 'traits' }, ...c.traits.map((t) => h('span', { class: 'chip chip--teal' }, `${TRAIT_INFO[t].icon} ${TRAIT_INFO[t].label}`))));
@@ -347,7 +347,7 @@ export class App {
         h('div', { class: 'row' },
           h('div', { class: 'row__icon' }, h('img', { src: this.thumbs.cab, alt: '' })),
           h('div', { class: 'row__main' }, h('div', { class: 'row__name' }, `Launch in ${c.name}`),
-            h('div', { class: 'row__desc' }, `Includes a free Cybercab. Every city boosts the whole network by ${Math.round(BALANCE.network.perCity * 100)}%.`)),
+            h('div', { class: 'row__desc' }, `Comes with one Cybercab. Each city you own adds ${Math.round(BALANCE.network.perCity * 100)}% to all of them.`)),
           this.buyButton({ kind: 'city', city: c.id }, 'Launch')),
       );
       if (corridors.length) {
@@ -356,10 +356,10 @@ export class App {
           const have = k.cities.filter((id) => id in s.cities).length;
           body.append(h('div', { class: 'row' }, h('div', { class: 'row__main' },
             h('div', { class: 'row__name' }, k.name, h('span', { class: 'row__count' }, `${have}/${k.cities.length}`)),
-            h('div', { class: 'row__desc' }, k.cities.map((id) => CITY_BY_ID[id].name).join(' · ') + ` — complete for +${BALANCE.corridorBonus * 100}%`))));
+            h('div', { class: 'row__desc' }, k.cities.map((id) => CITY_BY_ID[id].name).join(' · ') + ` · finish it for +${BALANCE.corridorBonus * 100}%`))));
         }
       }
-      if (c.traits.length === 2) body.append(h('div', { class: 'notice', style: 'margin-top:12px' }, 'This city hides a codex entry.'));
+      if (c.traits.length === 2) body.append(h('div', { class: 'notice', style: 'margin-top:12px' }, 'There is a codex entry hidden here.'));
     } else {
       body.append(h('div', { class: 'section-label' }, 'Fleet'));
       body.append(h('div', { class: 'veh-grid' }, ...VEHICLES.map((v) => this.vehicleRow(c.id, v))));
@@ -410,8 +410,8 @@ export class App {
   }
 
   private renderSkills(titles: HTMLElement, body: HTMLElement) {
-    titles.append(h('div', { class: 'panel__eyebrow' }, 'Fleet learning'), h('div', { class: 'panel__title' }, 'Skills'),
-      h('div', { class: 'panel__sub' }, 'Miles driven in a condition teach it to every city. Train to speed it up.'));
+    titles.append(h('div', { class: 'panel__eyebrow' }, 'Skills'), h('div', { class: 'panel__title' }, 'Skills'),
+      h('div', { class: 'panel__sub' }, 'Miles driven in snow teach snow to every city. Train to learn faster.'));
     for (const k of SKILLS) {
       const lvl = h('span', { class: 'row__count' });
       const bar = h('i');
@@ -425,7 +425,7 @@ export class App {
         bar.style.width = `${Math.min(100, ((s.skillXp[k] - a) / (b - a)) * 100)}%`;
         const t = k as Trait;
         const idle = TRAIT_INFO[t] && !ownedCityIds(s).some((id) => CITY_BY_ID[id].traits.includes(t));
-        desc.textContent = idle ? `${SKILL_INFO[k].blurb} Own a ${TRAIT_INFO[t].icon} ${TRAIT_INFO[t].label.toLowerCase()} city to put it to work.` : `${SKILL_INFO[k].blurb} ${effectText(k, L)}`;
+        desc.textContent = idle ? `${SKILL_INFO[k].blurb} Useless until you own a ${TRAIT_INFO[t].icon} ${TRAIT_INFO[t].label.toLowerCase()} city.` : `${SKILL_INFO[k].blurb} ${effectText(k, L)}`;
       });
       body.append(h('div', { class: 'row' },
         h('div', { class: 'row__main' }, h('div', { class: 'row__name' }, SKILL_INFO[k].label, lvl), desc, h('div', { class: 'bar' }, bar)),
@@ -476,14 +476,14 @@ export class App {
 
   private renderCodex(titles: HTMLElement, body: HTMLElement) {
     const s = this.state!;
-    titles.append(h('div', { class: 'panel__eyebrow' }, 'Hidden trait pairs'), h('div', { class: 'panel__title' }, `Codex ${s.codex.length}/${CODEX.length}`),
-      h('div', { class: 'panel__sub' }, `Own a city with two traits to reveal its pair. Each entry: +${BALANCE.codexBonus * 100}% everywhere.`));
+    titles.append(h('div', { class: 'panel__eyebrow' }, 'Trait pairs'), h('div', { class: 'panel__title' }, `Codex ${s.codex.length}/${CODEX.length}`),
+      h('div', { class: 'panel__sub' }, `Own a city with two traits to find its entry. Each one adds ${BALANCE.codexBonus * 100}% everywhere.`));
     const grid = h('div', { class: 'codex' });
     for (const e of CODEX) {
       const found = s.codex.includes(e.id);
       grid.append(h('div', { class: `codex__card ${found ? 'is-found' : ''}` },
         h('div', { class: 'codex__pair' }, found ? `${TRAIT_INFO[e.traits[0]].icon} + ${TRAIT_INFO[e.traits[1]].icon}` : `${TRAIT_INFO[e.traits[0]].icon} + ?`),
-        h('div', { class: 'codex__name' }, found ? e.name : 'Undiscovered'),
+        h('div', { class: 'codex__name' }, found ? e.name : 'Not found'),
         h('div', { class: 'codex__text' }, found ? e.text : `A ${TRAIT_INFO[e.traits[0]].label.toLowerCase()} city with a second trait.`)));
     }
     body.append(grid);
@@ -501,7 +501,7 @@ export class App {
     if (s.restarts >= 1) body.append(h('div', { class: 'notice notice--gold' }, 'Version 2.0 is live. Every mile now counts triple.'));
     else {
       const ready = canRestart(s);
-      body.append(h('div', { class: 'notice' }, `Cover all 40 cities to ship Version 2.0: the fleet restarts with every mile worth ×${BALANCE.restart.multiplier}. Skills and codex stay.`));
+      body.append(h('div', { class: 'notice' }, `Own all 40 cities, then ship Version 2.0. The fleet starts over and every mile is worth ×${BALANCE.restart.multiplier}. Skills and codex stay.`));
       if (ready) body.append(h('button', { class: 'btn btn--gold focusable', style: 'margin-top:12px;width:100%', onclick: () => this.doRestart() }, 'Ship Version 2.0'));
     }
     body.append(
@@ -511,7 +511,7 @@ export class App {
         h('p', null, 'Keyboard: arrows jump between cities, Enter selects, Esc goes back, 1–4 buy vehicles, Q/E switch tabs, M mutes.'),
         h('p', null, 'Gamepad: left stick snaps between cities, A selects, B goes back, LB/RB switch tabs, D-pad moves through buttons.')),
       h('div', { class: 'section-label' }, 'Vehicle looks'),
-      h('div', { class: 'credits' }, h('p', null, 'Six looks for every vehicle. Pick yours in the gallery; the game reloads with them.')),
+      h('div', { class: 'credits' }, h('p', null, 'Six models per vehicle. Pick yours in the gallery, then the game reloads.')),
       h('a', { class: 'btn btn--small focusable', href: './tools/models.html' }, 'Open model gallery'),
       h('div', { class: 'section-label' }, 'Credits'),
       renderCredits(),
@@ -583,7 +583,7 @@ export class App {
       this.scene.sparks.burst(this.scene.markers.positions[cityIdx], p.kind === 'city' ? 80 : 26, p.kind === 'city' ? 1.6 : 1);
     }
     if (p.kind === 'city') {
-      this.toast(`<b>${CITY_BY_ID[p.city].name}</b> joins the network.`);
+      this.toast(`<b>${CITY_BY_ID[p.city].name}</b> is yours.`);
       this.renderPanel();
     } else if (p.kind === 'vehicle' && before.cities[p.city][p.vehicle] === 0) this.renderPanel();
     this.announce(before, this.state);
@@ -600,17 +600,17 @@ export class App {
     }
     const ka = new Set(completedContinents(a));
     for (const k of completedContinents(b)) if (!ka.has(k)) {
-      this.toast(`All of <b>${CONTINENTS[k]}</b> is autonomous! <em>×${1 + BALANCE.continentBonus}</em>`);
+      this.toast(`<b>${CONTINENTS[k]}</b> done. <em>×${1 + BALANCE.continentBonus}</em>`);
       this.audio.fanfare();
     }
     for (const id of b.codex) if (!a.codex.includes(id)) {
       const e = CODEX.find((x) => x.id === id)!;
-      this.toast(`Codex discovered: <b>${e.name}</b>`);
+      this.toast(`Codex: <b>${e.name}</b>`);
       this.markNav('codex');
     }
     for (const k of SKILLS) {
       const la = learnedLevel(a.skillXp[k]), lb = learnedLevel(b.skillXp[k]);
-      if (lb > la) { this.toast(`<b>${SKILL_INFO[k].label}</b> learned level <em>${skillLevel(b, k)}</em>`); this.markNav('skills'); }
+      if (lb > la) { this.toast(`<b>${SKILL_INFO[k].label}</b> level <em>${skillLevel(b, k)}</em>`); this.markNav('skills'); }
     }
   }
 
@@ -932,12 +932,12 @@ export class App {
     const income = Math.max(1e-9, totalIncome(s));
     const next = cityCost(s);
     let goal: string;
-    if (ownedCityIds(s).length >= 40) goal = canRestart(s) ? 'World covered! Ship Version 2.0 from the menu.' : 'World covered. Keep the fleet learning.';
-    else if (s.miles >= next) goal = '✦ You can launch a new city — tap one on the globe';
+    if (ownedCityIds(s).length >= 40) goal = canRestart(s) ? 'All 40 cities. Ship Version 2.0 from Menu.' : 'All 40 cities. Keep driving.';
+    else if (s.miles >= next) goal = 'Enough for a new city. Tap one on the globe.';
     else {
       const cab = vehicleCost(s, s.startCity, 'cab');
       goal = s.miles >= cab && ownedCityIds(s).length === 1 && fleetTotals(s).cab < 4
-        ? '✦ Buy another Cybercab to earn faster'
+        ? 'Buy another Cybercab.'
         : `Next city in ${fmtTime((next - s.miles) / income)} · ${fmt(next)} mi`;
     }
     if (this.els.goal.textContent !== goal) this.els.goal.textContent = goal;
@@ -968,7 +968,7 @@ export class App {
     let s = this.state;
     for (let t = 0; t < away; t += 10) s = tick(s, Math.min(10, away - t));
     this.state = s;
-    setTimeout(() => this.toast(`While you were away the fleet drove <b>${fmt(s.miles - before)}</b> miles.`), 1500);
+    setTimeout(() => this.toast(`You were gone. The fleet drove <b>${fmt(s.miles - before)}</b> miles anyway.`), 1500);
   }
 
   // ======================================================== test hooks
