@@ -218,3 +218,21 @@ Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 
 | Phone | 60 | 55 | 44 |
 
 **Known:** at diorama distance the panel button reads "Back to orbit" instead of "Street view". Pinch or scroll still reaches street level.
+
+## Round 8
+
+**Built** (user request: unclaimed land should not be empty, and cities should not look like circles)
+- **Grey placeholder settlement on all land, generated, not stored** (`src/render/hinterland.ts`). Each grid cell on the globe hashes its own coordinates to decide whether it holds a plain grey box. The odds come from:
+  - land (the Natural Earth mask) and a habitable-latitude factor,
+  - a Gaussian falloff around all 40 game cities, bent by noise so suburbs spread in lobes,
+  - a two-scale noise field for scattered towns, with whole empty regions.
+
+  Only the area around the camera is generated, and it is redone when the camera moves or zooms. Capacity is 7000 on desktop, 4500 in the car and 2500 on phones. Unowned cities read as grey towns; owned ones are lit skylines fading into grey suburbs.
+- **Coastlines respected everywhere:** skyline blocks, the road-grid decal (a per-city alpha mask) and vehicle loops all skip water. Tokyo no longer has towers in the bay.
+
+**Tests:** 65/65 unit + economy; e2e pass, 0 errors.
+
+| Profile | fps avg | 5th percentile | Min |
+|---|---|---|---|
+| Car | 59 | 55 | 32 |
+| Phone | 60 | 57 | 47 |

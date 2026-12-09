@@ -13,6 +13,7 @@ import { Markers } from './markers';
 import { FleetView } from './fleet';
 import { Sparks } from './particles';
 import { CityGround, cityFrame } from './ground';
+import { Hinterland, landLookup } from './hinterland';
 import { FleetSwarm } from './swarm';
 import { GlobeCamera } from './camera';
 import { variantFile, loadModel, type FlatModel } from './models';
@@ -83,9 +84,13 @@ export async function createScene(
   scene.add(globe.group);
   const markers = new Markers();
   scene.add(markers.group);
-  const ground = new CityGround(q.tier === 'phone' ? 512 : 1024, q.tier === 'desktop' ? 3 : 2);
+  const isLand = landLookup(tex.mask.image as HTMLCanvasElement);
+  const ground = new CityGround(q.tier === 'phone' ? 512 : 1024, q.tier === 'desktop' ? 3 : 2, isLand);
   scene.add(ground.group);
-  const fleet = new FleetView(models, q.maxVehiclesPerCity);
+  // grey placeholder settlement on all unclaimed land, generated near the camera from a hash (nothing stored)
+  const hinter = new Hinterland(isLand, q.tier === 'desktop' ? 7000 : q.tier === 'car' ? 4500 : 2500);
+  scene.add(hinter.mesh);
+  const fleet = new FleetView(models, q.maxVehiclesPerCity, isLand);
   scene.add(fleet.group);
   const swarm = new FleetSwarm();
   // street-level vehicles are only built for cities near the camera focus
@@ -160,6 +165,7 @@ export async function createScene(
       nearKey = '';
       swarm.sync(cities);
       ground.sync(Object.keys(cities));
+      hinter.setOwned(Object.keys(cities));
       const sizes: Record<string, number> = {};
       for (const [id, f] of Object.entries(cities)) sizes[id] = f.cab + f.van + f.semi + f.optimus;
       markers.setOwned(new Set(Object.keys(cities)), sizes);
@@ -195,6 +201,7 @@ export async function createScene(
       swarm.update(time, cam.dist);
       fleet.setCameraDistance(cam.dist);
       ground.setCameraDistance(cam.dist);
+      hinter.update(cam.focus, cam.dist);
       // sparks are sized for orbit; scale them down near the ground
       sparks.setScale(THREE.MathUtils.clamp((cam.dist - 1) * 2.5, 0.05, 1));
       sparks.update(dt);

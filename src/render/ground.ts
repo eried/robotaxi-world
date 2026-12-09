@@ -2,7 +2,7 @@
 // Vehicles drive loops that follow this grid (see fleet.ts).
 import * as THREE from 'three';
 import { CITY_BY_ID } from '../game/world';
-import { latLonToVec3 } from './geo';
+import { latLonToVec3, vec3ToLatLon } from './geo';
 
 /** World-space radius of a city decal and the spacing of its road grid. */
 export const CITY_RADIUS = 0.03;
@@ -103,7 +103,9 @@ function windowTexture(): THREE.CanvasTexture {
 }
 
 /** One city's skyline as a single instanced mesh in the city's tangent frame (z = up). */
-function buildSkyline(id: string, perBlock: number, facade: THREE.Material, roof: THREE.Material): THREE.InstancedMesh {
+function buildSkyline(id: string, perBlock: number, facade: THREE.Material, roof: THREE.Material, isLand?: (lat: number, lon: number) => boolean): THREE.InstancedMesh {
+  const { n: up, e1, e2 } = cityFrame(id);
+  const probe = new THREE.Vector3();
   let seed = 1;
   for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -118,6 +120,12 @@ function buildSkyline(id: string, perBlock: number, facade: THREE.Material, roof
     const cx = -CITY_RADIUS + (i + 0.5) * BLOCK, cy = -CITY_RADIUS + (j + 0.5) * BLOCK;
     const d = Math.hypot(cx, cy) / CITY_RADIUS;
     if (d > 0.86) continue;
+    if (isLand) {
+      // no towers in the bay: skip blocks whose centre is over water
+      probe.copy(up).addScaledVector(e1, cx).addScaledVector(e2, cy);
+      const ll = vec3ToLatLon(probe);
+      if (!isLand(ll.lat, ll.lon)) continue;
+    }
     const n = 1 + Math.floor(rnd() * perBlock);
     const split = n > 1;
     for (let k = 0; k < n; k++) {
@@ -153,7 +161,7 @@ export class CityGround {
   private roof: THREE.MeshStandardMaterial;
   private rise = 0;
 
-  constructor(textureSize = 1024, private perBlock = 3) {
+  constructor(textureSize = 1024, private perBlock = 3, private isLand?: (lat: number, lon: number) => boolean) {
     const win = windowTexture();
     this.facade = new THREE.MeshStandardMaterial({ color: 0x1a2350, roughness: 0.45, metalness: 0.5, emissive: 0xffffff, emissiveMap: win, emissiveIntensity: 0.75, map: win, envMapIntensity: 0.6 });
     this.roof = new THREE.MeshStandardMaterial({ color: 0x3a4680, roughness: 0.7, metalness: 0.2 });
@@ -173,11 +181,41 @@ export class CityGround {
     });
   }
 
+  private cityMats: THREE.MeshStandardMaterial[] = [];
+
+  /** Per-city decal material whose alpha also follows the coastline, so roads stop at the water. */
+  private coastMaterial(id: string): THREE.MeshStandardMaterial {
+    const S = 96;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const x = c.getContext('2d')!;
+    const img = x.createImageData(S, S);
+    const { n, e1, e2 } = cityFrame(id);
+    const p = new THREE.Vector3();
+    for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+      // canvas row 0 is the top of the texture (v = 1); circle UVs map u,v to e1,e2 across the radius
+      const lx = ((px + 0.5) / S) * 2 - 1, ly = 1 - ((py + 0.5) / S) * 2;
+      const r = Math.hypot(lx, ly);
+      const radial = 1 - THREE.MathUtils.smoothstep(r, 0.47, 1);
+      p.copy(n).addScaledVector(e1, lx * CITY_RADIUS).addScaledVector(e2, ly * CITY_RADIUS);
+      const ll = vec3ToLatLon(p);
+      const v = Math.round(255 * radial * (this.isLand!(ll.lat, ll.lon) ? 1 : 0.06));
+      const k = (py * S + px) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = v;
+      img.data[k + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    const mat = this.mat.clone();
+    mat.alphaMap = new THREE.CanvasTexture(c);
+    this.cityMats.push(mat);
+    return mat;
+  }
+
   sync(ids: string[]) {
     for (const id of ids) {
       if (this.meshes.has(id)) continue;
       const { n, e1, e2 } = cityFrame(id);
-      const m = new THREE.Mesh(this.geo, this.mat);
+      const m = new THREE.Mesh(this.geo, this.isLand ? this.coastMaterial(id) : this.mat);
       m.matrixAutoUpdate = false;
       const basis = new THREE.Matrix4().makeBasis(e1, e2, n);
       basis.setPosition(n.clone().multiplyScalar(1.0001));
@@ -190,7 +228,7 @@ export class CityGround {
       const frame = new THREE.Group();
       frame.matrixAutoUpdate = false;
       frame.matrix.copy(basis);
-      const sky = buildSkyline(id, this.perBlock, this.facade, this.roof);
+      const sky = buildSkyline(id, this.perBlock, this.facade, this.roof, this.isLand);
       sky.scale.z = this.rise;
       frame.add(sky);
       this.skylines.set(id, frame);
@@ -199,6 +237,12 @@ export class CityGround {
     for (const [id, m] of this.meshes) if (!ids.includes(id)) {
       this.group.remove(m);
       this.meshes.delete(id);
+      if (m.material !== this.mat) {
+        const mm = m.material as THREE.MeshStandardMaterial;
+        mm.alphaMap?.dispose();
+        mm.dispose();
+        this.cityMats = this.cityMats.filter((x) => x !== mm);
+      }
       const f = this.skylines.get(id);
       if (f) { this.group.remove(f); this.skylines.delete(id); }
     }
@@ -208,6 +252,7 @@ export class CityGround {
   setCameraDistance(d: number) {
     const k = 1 - THREE.MathUtils.smoothstep(d, 1.15, 1.6);
     this.mat.opacity = k;
+    for (const m of this.cityMats) m.opacity = k;
     this.group.visible = k > 0.01;
     // buildings grow out of the ground in the last part of the zoom
     const rise = 1 - THREE.MathUtils.smoothstep(d, 1.1, 1.4);

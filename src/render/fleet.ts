@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { FlatModel } from './models';
 import { BLOCK, cityFrame } from './ground';
+import { vec3ToLatLon } from './geo';
 import type { VehicleType } from '../game/world';
 import type { Fleet } from '../game/rules';
 
@@ -48,7 +49,7 @@ export class FleetView {
   private r = new THREE.Vector3();
   private basis = new THREE.Matrix4();
 
-  constructor(models: Record<VehicleType, FlatModel>, private maxPerCity: number) {
+  constructor(models: Record<VehicleType, FlatModel>, private maxPerCity: number, private isLand?: (lat: number, lon: number) => boolean) {
     const cap = 40 * maxPerCity;
     for (const t of TYPES) {
       for (const part of models[t].parts) {
@@ -111,9 +112,20 @@ export class FleetView {
             const inset = 0.16;
             x0 = bx + inset; y0 = by + inset; w = 1 - inset * 2; hh = 1 - inset * 2;
           } else {
-            w = t === 'semi' ? ri(3, 4) : ri(1, 3);
-            hh = t === 'semi' ? ri(2, 3) : ri(1, 2);
-            x0 = ri(-4, 4 - w); y0 = ri(-4, 4 - hh);
+            // pick a loop whose corners are all on land (a few tries, then accept the last one)
+            const p = new THREE.Vector3();
+            const dry = (bx: number, by: number) => {
+              if (!this.isLand) return true;
+              p.copy(n).addScaledVector(e1, bx * BLOCK).addScaledVector(e2, by * BLOCK);
+              const ll = vec3ToLatLon(p);
+              return this.isLand(ll.lat, ll.lon);
+            };
+            let tries = 0;
+            do {
+              w = t === 'semi' ? ri(3, 4) : ri(1, 3);
+              hh = t === 'semi' ? ri(2, 3) : ri(1, 2);
+              x0 = ri(-4, 4 - w); y0 = ri(-4, 4 - hh);
+            } while (++tries < 8 && !(dry(x0, y0) && dry(x0 + w, y0) && dry(x0, y0 + hh) && dry(x0 + w, y0 + hh)));
           }
           // drive on the right: shift the loop a little inside its block edge lines
           const lane = t === 'optimus' ? 0 : 0.045;
