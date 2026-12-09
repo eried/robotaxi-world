@@ -66,6 +66,6 @@ By you:
 
 **Genre:** Simulation / Strategy. **Tags:** incremental, idle, strategy, 3d, globe, cars, one-button.
 
-## Before going public: names
+## Names
 
-The in-game names *Cybercab*, *Robovan*, *Optimus* and *Semi* are Tesla product names, used here in a fan-made concept. On a public store page, they and any use of "Tesla" in the title, tags or cover art can draw a trademark complaint. The safest public release renames the vehicles (for example "two-seat cab", "people mover", "freight semi", "helper bot"). That change is in `src/game/world.ts` (`VEHICLE_INFO`) and the vehicle-picker labels.
+The game uses the names *Cybercab*, *Robovan*, *Optimus* and *Semi* on purpose. It is a light-hearted satirical fan game. Keep the disclaimer on the page and in the game ("Fan-made concept. Not affiliated with Tesla."), and keep Tesla logos and official models out.
