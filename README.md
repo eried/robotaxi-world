@@ -79,6 +79,10 @@ Every vehicle has six looks. Open **Menu → Vehicle looks** (or `tools/models.h
 
 ![Model gallery](docs/screenshots/model-gallery.png)
 
+## Publishing
+
+Releases to itch.io are manual and need approval: see [docs/PUBLISHING.md](docs/PUBLISHING.md). Run `npm run build && npm run release:check` to see whether the build is ready.
+
 ## Credits and licence
 
 Code: MIT (`LICENSE`). Assets: see `CREDITS.md`. Built with Claude Opus 5.5, three.js, Vite and TypeScript.

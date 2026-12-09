@@ -11,7 +11,8 @@
     "sim": "tsx scripts/sim.ts",
     "models": "tsx scripts/make-models.ts",
     "licences": "tsx scripts/check-licences.ts",
-    "check": "npm run licences && vitest run && npm run build"
+    "check": "npm run licences && vitest run && npm run build",
+    "release:check": "tsx scripts/release-check.ts"
   },
   "repository": {
     "type": "git",

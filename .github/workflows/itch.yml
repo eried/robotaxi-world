@@ -1,0 +1,77 @@
+name: Publish to itch.io
+
+# Runs only when started by hand (Actions tab → Publish to itch.io → Run workflow).
+# The publish job waits in the "itch" environment until a required reviewer approves it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version shown on itch.io (defaults to package.json version)
+        required: false
+      channel:
+        description: itch.io channel
+        required: false
+        default: html5
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itch
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run licences
+      - run: npx vitest run
+      - run: npm run build
+      - run: npm run release:check
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-results
+          path: test-results/e2e
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: itch
+      url: https://${{ vars.ITCH_USER }}.itch.io/${{ vars.ITCH_GAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Install butler
+        run: |
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler -V
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          TARGET: ${{ vars.ITCH_USER }}/${{ vars.ITCH_GAME }}
+        run: |
+          if [ -z "$VERSION" ]; then VERSION=$(node -p "require('./package.json').version"); fi
+          ./butler/butler push dist "$TARGET:$CHANNEL" --userversion "$VERSION"
