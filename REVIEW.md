@@ -202,3 +202,19 @@ Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 
 | Phone | 60 | 59 | 53 | |
 
 **Next:** fly closer on purchase so new vehicles are seen arriving; anchor gain floats to the city; codex as a planning tool.
+
+## Round 7
+
+**Built** (problem 1, continued, and the weakest screen: the mid-zoom play view)
+- **Owned cities open as a close diorama** (camera distance 1.12): the city's skyline, its neighbours and the corridor beams fill the view instead of fog and dots. Unowned cities keep the wider browsing view.
+- **Buying from orbit glides down** to that city, at most once every 25 s, so the new vehicle is seen arriving.
+- **Skylines rise earlier** in the zoom, between distances 1.4 and 1.1.
+
+**Tests:** 65/65 unit + economy; e2e pass, 0 errors.
+
+| Profile | fps avg | 5th percentile | Min |
+|---|---|---|---|
+| Car | 60 | 60 | 43 |
+| Phone | 60 | 55 | 44 |
+
+**Known:** at diorama distance the panel button reads "Back to orbit" instead of "Street view". Pinch or scroll still reaches street level.

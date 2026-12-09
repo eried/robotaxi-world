@@ -210,7 +210,7 @@ export class CityGround {
     this.mat.opacity = k;
     this.group.visible = k > 0.01;
     // buildings grow out of the ground in the last part of the zoom
-    const rise = 1 - THREE.MathUtils.smoothstep(d, 1.06, 1.3);
+    const rise = 1 - THREE.MathUtils.smoothstep(d, 1.1, 1.4);
     if (Math.abs(rise - this.rise) > 1e-3) {
       this.rise = rise;
       for (const f of this.skylines.values()) {

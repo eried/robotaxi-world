@@ -241,7 +241,8 @@ export class App {
     if (i >= 0) {
       const c = CITIES[i];
       this.audio.cityChime(i);
-      if (fly) this.scene.camera.flyTo(c.lat, c.lon, Math.min(this.scene.camera.dist, 1.75), 1.4);
+      // owned cities open as a close diorama (skyline and traffic); unowned ones keep the wider browsing view
+      if (fly) this.scene.camera.flyTo(c.lat, c.lon, this.state && c.id in this.state.cities ? 1.12 : Math.min(this.scene.camera.dist, 1.75), 1.4);
       this.openTab('city');
     }
   }
@@ -550,6 +551,8 @@ export class App {
   }
 
   // ======================================================== actions
+  private lastAutoFly = -Infinity;
+
   purchase(p: Purchase, btn?: HTMLElement) {
     const s = this.state;
     if (!s) return false;
@@ -567,6 +570,13 @@ export class App {
         this.els.floats.append(el);
         setTimeout(() => el.remove(), 1900);
       }
+    }
+    // buying a vehicle from orbit glides down to the city so the new arrival is seen on its streets
+    // (at most every 25 s, so rapid buying doesn't keep yanking the camera)
+    if (p.kind === 'vehicle' && this.scene.camera.dist > 1.36 && performance.now() - this.lastAutoFly > 25000) {
+      this.lastAutoFly = performance.now();
+      const c = CITIES[cityIdx];
+      this.scene.camera.flyTo(c.lat, c.lon, 1.12, 1.6);
     }
     if (p.kind !== 'skill') {
       this.scene.syncWorld(this.state.cities);
