@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#070b1a" />
+    <meta name="description" content="Robotaxi World: grow a gold autonomous fleet across 40 cities. Fan-made concept." />
+    <title>Robotaxi World</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23070b1a' stroke='%233fd8c9' stroke-width='3'/%3E%3Cpath d='M14 38c4-10 12-14 18-14s14 4 18 14z' fill='%23f2bd56'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-label="Globe"></canvas>
+      <div id="ui"></div>
+      <div id="loading" class="screen screen--loading">
+        <div class="loading__mark" aria-hidden="true">
+          <svg viewBox="0 0 120 120" width="120" height="120">
+            <circle class="loading__track" cx="60" cy="60" r="52" />
+            <circle class="loading__bar" id="loading-bar" cx="60" cy="60" r="52" />
+            <path class="loading__cab" d="M30 72c6-14 18-20 30-20s24 6 30 20z" />
+          </svg>
+        </div>
+        <div class="loading__title">Robotaxi World</div>
+        <div class="loading__hint" id="loading-hint">Charging the fleet…</div>
+      </div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

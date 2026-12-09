@@ -1,0 +1,50 @@
+{
+  "name": "robotaxi-world",
+  "version": "0.1.0",
+  "description": "Robotaxi World: a one-finger incremental strategy game on a 3D globe.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "sim": "tsx scripts/sim.ts",
+    "models": "tsx scripts/make-models.ts",
+    "licences": "tsx scripts/check-licences.ts",
+    "check": "npm run licences && vitest run && npm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eried/robotaxi-world.git"
+  },
+  "keywords": [
+    "game",
+    "three.js",
+    "incremental"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/eried/robotaxi-world/issues"
+  },
+  "homepage": "https://github.com/eried/robotaxi-world#readme",
+  "dependencies": {
+    "three": "^0.187.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}

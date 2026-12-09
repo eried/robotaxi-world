@@ -1,0 +1,113 @@
+{
+  "startMiles": 0,
+  "vehicles": {
+    "cab": {
+      "rate": 1,
+      "cost": 12,
+      "growth": 1.07,
+      "seats": 2
+    },
+    "van": {
+      "rate": 6,
+      "cost": 160,
+      "growth": 1.08,
+      "seats": 8
+    },
+    "semi": {
+      "rate": 30,
+      "cost": 1800,
+      "growth": 1.09,
+      "seats": 0
+    },
+    "optimus": {
+      "rate": 0,
+      "cost": 900,
+      "growth": 1.8,
+      "seats": 0,
+      "cityBoost": 0.15
+    }
+  },
+  "affinity": {
+    "cab": {
+      "nightlife": 1.5
+    },
+    "van": {
+      "tourist": 1.5,
+      "campus": 1.5
+    },
+    "semi": {
+      "port": 1.5
+    }
+  },
+  "city": {
+    "freeCab": true,
+    "costs": [
+      34,
+      333,
+      3070,
+      26700,
+      158000,
+      515000,
+      1120000,
+      2250000,
+      3780000,
+      6030000,
+      9040000,
+      14700000,
+      21700000,
+      32100000,
+      42600000,
+      64600000,
+      92600000,
+      135000000,
+      184000000,
+      250000000,
+      349000000,
+      509000000,
+      670000000,
+      1030000000,
+      1420000000,
+      2307000000.0,
+      3371000000.0,
+      4581000000.0,
+      6619000000.0,
+      9050000000.0,
+      11980000000.0,
+      16350000000.0,
+      22620000000.0,
+      28780000000.0,
+      40990000000.0,
+      55220000000.0,
+      74140000000.0,
+      103500000000.0,
+      145600000000.0
+    ]
+  },
+  "network": {
+    "perCity": 0.15
+  },
+  "corridorBonus": 0.25,
+  "continentBonus": 0.5,
+  "codexBonus": 0.03,
+  "skills": {
+    "xpBase": 150,
+    "xpGrowth": 8,
+    "maxLearned": 25,
+    "traitEffect": 0.03,
+    "highwayEffect": 0.03,
+    "fleetEffect": 0.03,
+    "trainCost": 300,
+    "trainGrowth": 6
+  },
+  "restart": {
+    "citiesRequired": 40,
+    "multiplier": 3
+  },
+  "history": {
+    "interval": 10,
+    "maxPoints": 720
+  },
+  "ride": {
+    "seconds": 4
+  }
+}
