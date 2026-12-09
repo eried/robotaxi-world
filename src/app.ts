@@ -113,7 +113,9 @@ export class App {
     );
     const panelHead = h('div', { class: 'panel__head' });
     const panelBody = h('div', { class: 'panel__body' });
-    const panel = h('aside', { class: 'panel is-hidden' }, panelHead, panelBody);
+    // phone only: the sheet rests low so the globe stays visible; the grip pulls it up
+    const grip = h('button', { class: 'panel__grip focusable', 'aria-label': 'Expand panel', onclick: () => panel.classList.toggle('is-tall') }, h('i'));
+    const panel = h('aside', { class: 'panel is-hidden' }, grip, panelHead, panelBody);
     const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     const floats = h('div', { class: 'floats' });
     const tag = h('div', { class: 'citytag is-hidden' });
@@ -359,7 +361,7 @@ export class App {
       if (c.traits.length === 2) body.append(h('div', { class: 'notice', style: 'margin-top:12px' }, 'This city hides a codex entry.'));
     } else {
       body.append(h('div', { class: 'section-label' }, 'Fleet'));
-      for (const v of VEHICLES) body.append(this.vehicleRow(c.id, v));
+      body.append(h('div', { class: 'veh-grid' }, ...VEHICLES.map((v) => this.vehicleRow(c.id, v))));
       const corridors = CORRIDORS.filter((k) => k.cities.includes(c.id));
       if (corridors.length) {
         body.append(h('div', { class: 'section-label' }, 'Corridors'));
@@ -400,7 +402,7 @@ export class App {
         desc.textContent = `${info.blurb}${bonus ? ` ×${aff[bonus]} here (${TRAIT_INFO[bonus as Trait].label}).` : ''}`;
       }
     });
-    return h('div', { class: 'row' },
+    return h('div', { class: 'row row--veh' },
       h('div', { class: 'row__icon' }, h('img', { src: this.thumbs[v], alt: '' })),
       h('div', { class: 'row__main' }, h('div', { class: 'row__name' }, info.label, count), desc),
       this.buyButton({ kind: 'vehicle', city, vehicle: v }));
@@ -619,11 +621,27 @@ export class App {
     }
   }
 
+  private toastQueue: string[] = [];
+  private toastBusy = false;
+
+  /** Messages show one at a time so they never pile over the HUD; a long backlog keeps only the newest few. */
   toast(html: string) {
+    this.toastQueue.push(html);
+    if (this.toastQueue.length > 4) this.toastQueue.splice(0, this.toastQueue.length - 4);
+    if (!this.toastBusy) this.nextToast();
+  }
+
+  private nextToast() {
+    const html = this.toastQueue.shift();
+    if (html === undefined) { this.toastBusy = false; return; }
+    this.toastBusy = true;
     const t = h('div', { class: 'toast', html });
     this.els.toasts.append(t);
-    while (this.els.toasts.children.length > 3) this.els.toasts.firstElementChild!.remove();
-    setTimeout(() => { t.classList.add('is-out'); setTimeout(() => t.remove(), 500); }, 3600);
+    const hold = this.toastQueue.length ? 2200 : 3400;
+    setTimeout(() => {
+      t.classList.add('is-out');
+      setTimeout(() => { t.remove(); this.nextToast(); }, 450);
+    }, hold);
   }
 
   // ======================================================== input

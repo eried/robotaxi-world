@@ -151,3 +151,21 @@ The single low fps sample on the car profile did not repeat in the 5th percentil
 |---|---|---|---|---|
 | Car | 53 | 37 | 25 | Ran alongside the dev server and MCP browser |
 | Phone | 60 | 60 | 54 | |
+
+## Round 5
+
+**Built** (problem 3 from round 3: the phone layout smothers the game)
+- **One toast at a time:** messages queue and show one after another (at most four waiting) instead of stacking over the HUD. On phones they are one line, below the miles counter.
+- **Phone sheet:** rests at 46% height with a grip to pull it taller.
+- **Phone city panel:** a tighter header and a 2×2 vehicle grid, so all four vehicles and their buy buttons fit without scrolling.
+- **Desktop:** unchanged.
+- **Models:** the Robovan, Semi and Optimus were remade (streamliner van, glass-face semi, robot with a flush black face and no nose). The old models are kept as the "Previous" look.
+
+**Tests:** 65/65 unit + economy; licences 27/27; e2e pass on both profiles, 0 errors, load 3.4 MB.
+
+| Profile | fps avg | 5th percentile | Min |
+|---|---|---|---|
+| Car | 59 | 53 | 35 |
+| Phone | 60 | 59 | 52 |
+
+**Known flake:** Vitest sometimes fails to start ("reading 'config'") while a Vite dev server is rebuilding its dependency cache. No test fails; a rerun passes.
