@@ -85,7 +85,11 @@ function zAt(s: Sec, y: number): number {
 
 /** Sweep a section along x. f0..f1 picks a horizontal band of the section by height (-1 bottom .. 1 top);
  *  grow pushes the band outward so trim and light lines sit just proud of the paint. */
-function loft(x0: number, x1: number, sec: SecFn, f0: number, f1: number, mat: THREE.Material, nx = 96, nt = 18, grow = 0): THREE.Mesh {
+type Band = number | ((s: Sec) => number);
+/** A band edge at a fixed height y instead of a fraction, so bands stay level as the section shrinks at the tips. */
+const atY = (y: number): Band => (s) => Math.max(-1, Math.min(1, (y - (s.yb + s.yt) / 2) / Math.max(1e-6, (s.yt - s.yb) / 2)));
+
+function loft(x0: number, x1: number, sec: SecFn, f0b: Band, f1b: Band, mat: THREE.Material, nx = 96, nt = 18, grow = 0): THREE.Mesh {
   const pos: number[] = [], idx: number[] = [];
   for (const side of [1, -1]) {
     const base = pos.length / 3;
@@ -94,6 +98,7 @@ function loft(x0: number, x1: number, sec: SecFn, f0: number, f1: number, mat: T
       const x = x0 + (x1 - x0) * (0.5 - 0.5 * Math.cos(Math.PI * u)); // denser at the ends
       const s = sec(x);
       const yc = (s.yb + s.yt) / 2, hh = (s.yt - s.yb) / 2;
+      const f0 = typeof f0b === 'number' ? f0b : f0b(s), f1 = typeof f1b === 'number' ? f1b : f1b(s);
       const thOf = (f: number) => Math.sign(f) * Math.asin(Math.min(1, Math.pow(Math.abs(f), s.n / 2)));
       const th0 = thOf(f0), th1 = thOf(f1);
       for (let j = 0; j <= nt; j++) {
@@ -229,36 +234,75 @@ function makeVan(opts: Partial<VanOpts> = {}): THREE.Group {
   return root;
 }
 
-// ---------- Lofted electric semi (variant family) ----------
-interface SemiOpts { nose: number; n: number; trailer: 'silver' | 'gold' | 'dark'; trailerLen: number; screen: number }
-const SEMI: SemiOpts = { nose: 0.9, n: 4, trailer: 'silver', trailerLen: 9.4, screen: 0.55 };
+// ---------- Robovan look-alike, streamliner profile ----------
+// A long, low capsule whose roof sweeps down into a rounded bullet nose at both ends (nose tip at about
+// 40% height), a tight curve underneath, hidden wheels, one dark glass band and a light line wrapping round.
+interface RoboOpts { half: number; height: number; w: number; n: number; topR: number; botR: number; planR: number; tip: number; body: THREE.Material; lower: THREE.Material | null; glass: [number, number] }
+// glass is given as absolute heights (bottom, top) in metres
+const ROBO: RoboOpts = { half: 3.8, height: 2.05, w: 1.06, n: 3.2, topR: 1.9, botR: 0.55, planR: 1.25, tip: 0.82, body: M.gold, lower: null, glass: [1.0, 1.78] };
 
-function makeSemiLoft(opts: Partial<SemiOpts> = {}): THREE.Group {
+function makeRobovan(opts: Partial<RoboOpts> = {}): THREE.Group {
+  const o = { ...ROBO, ...opts };
+  const root = new THREE.Group();
+  root.name = 'van';
+  const X0 = -o.half, X1 = o.half, FLOOR = 0.14;
+  // elliptical fall-off towards each tip: 0 at the tip, 1 once r away from it
+  const ell = (x: number, r: number) => { const d = Math.min(x - X0, X1 - x) / r; return d >= 1 ? 1 : Math.sqrt(Math.max(0, 1 - (1 - d) * (1 - d))); };
+  const body: SecFn = (x) => ({
+    w: o.w * ell(x, o.planR),
+    yt: o.tip + (o.height - o.tip) * ell(x, o.topR),
+    yb: o.tip - (o.tip - FLOOR) * ell(x, o.botR),
+    n: o.n,
+  });
+  root.add(loft(X0, X1, body, -1, 1, o.body, 96, 16));
+  root.add(loft(X0, X1, body, -1, atY(0.32), M.trim, 96, 4, 0.01));
+  if (o.lower) root.add(loft(X0, X1, body, atY(0.32), atY(0.78), o.lower, 96, 8, 0.01));
+  root.add(loft(X0, X1, body, atY(o.glass[0]), atY(o.glass[1]), M.glass, 96, 12, 0.005));
+  root.add(loft(X0, X1, body, atY(o.glass[0] - 0.12), atY(o.glass[0] - 0.07), M.head, 96, 2, 0.007));
+  // hidden wheels: only the bottoms show under the skirt
+  const wx = o.half - 1.35;
+  for (const x of [wx, -wx]) for (const sd of [-1, 1]) {
+    const wh = aeroWheel(0.3, 0.2, M.trim);
+    wh.position.set(x, 0.3, sd * (o.w - 0.34));
+    root.add(wh);
+  }
+  return root;
+}
+
+// ---------- Electric semi look-alike: tall smooth cab with a wraparound glass face ----------
+interface SemiOpts { trailer: THREE.Material | null; trailerLen: number; stripe: THREE.Material }
+const SEMI: SemiOpts = { trailer: M.silver, trailerLen: 9.6, stripe: M.gold };
+
+function makeSemiNew(opts: Partial<SemiOpts> = {}): THREE.Group {
   const o = { ...SEMI, ...opts };
   const root = new THREE.Group();
   root.name = 'semi';
-  // tractor: tall rounded cab with a sloped screen, centred over the front axle
-  const C0 = 1.9, C1 = 5.1;
-  const cab: SecFn = (x) => {
-    const e = endRound(x, C0, C1, o.nose, 0.15);
-    const top = lerp(3.3, 2.0, smooth(C1 - 1.9, C1, x) ** o.screen);
-    return { w: 1.25 * e, yb: 0.6, yt: top, n: o.n };
+  const C0 = 1.85, C1 = 5.3, ROOF = 3.62, NOSE = 1.25, R = 2.05; // front curve starts R before the nose
+  const top = (x: number) => {
+    if (x < C1 - R) return ROOF;
+    const t = (x - (C1 - R)) / R; // 0 at the start of the curve, 1 at the nose
+    return NOSE + (ROOF - NOSE) * Math.pow(Math.max(0, 1 - Math.pow(t, 2.3)), 1 / 2.3);
   };
-  root.add(loft(C0, C1, cab, -1, 1, M.gold, 60, 14));
-  root.add(loft(C0 + 1.3, C1, cab, 0.28, 0.9, M.glass, 40, 8, 0.006)); // wraparound screen
-  root.add(loft(C1 - 0.3, C1, cab, -0.55, -0.45, M.head, 20, 2, 0.008));
-  root.add(loft(C0, C1, cab, -1, -0.7, M.trim, 60, 4, 0.004));
-  // trailer: a soft-edged box
-  const T1 = 1.75, T0 = T1 - o.trailerLen;
-  const trailer: SecFn = (x) => ({ w: 1.28 * endRound(x, T0, T1, 0.25, 0.25), yb: 0.85, yt: 3.55, n: 8 });
-  const tmat = o.trailer === 'gold' ? M.gold : o.trailer === 'dark' ? M.gunmetal : M.silver;
-  root.add(loft(T0, T1, trailer, -1, 1, tmat, 40, 14));
-  root.add(loft(T0, T1, trailer, -0.62, -0.5, o.trailer === 'gold' ? M.trim : M.gold, 40, 2, 0.006));
-  root.add(loft(T0, T1, trailer, 0.9, 0.94, M.teal, 40, 2, 0.006));
-  root.add(loft(T0, T0 + 0.12, trailer, -0.5, -0.35, M.tail, 8, 2, 0.008));
-  root.add(box(o.trailerLen + 1.5, 0.35, 1.2, M.trim, (T0 + C1) / 2 - 0.5, 0.7));
-  addWheels(root, [4.1, 2.75], 1.08, 0.52, 0.36);
-  addWheels(root, [T0 + 1.9, T0 + 0.8], 1.08, 0.52, 0.36);
+  const cab: SecFn = (x) => ({ w: 1.26 * endRound(x, C0, C1, 0.3, 0.18), yb: 0.55, yt: top(x), n: 5.5 });
+  root.add(loft(C0, C1, cab, -1, 1, M.gold, 80, 16));
+  // big glass face: the windscreen over the front curve, wrapping into the side windows
+  root.add(loft(C1 - R - 0.25, C1, cab, atY(1.95), atY(3.45), M.glass, 64, 12, 0.006));
+  root.add(loft(C1 - 0.9, C1, cab, atY(1.12), atY(1.2), M.head, 32, 2, 0.016)); // level light bar across the nose
+  root.add(loft(C0, C1, cab, -1, atY(0.95), M.trim, 80, 4, 0.014)); // side fairing skirt
+  // trailer: a soft-edged box at the cab's roof height
+  if (o.trailer) {
+    const T1 = 1.7, T0 = T1 - o.trailerLen;
+    const tr: SecFn = (x) => ({ w: 1.28 * endRound(x, T0, T1, 0.22, 0.22), yb: 0.95, yt: ROOF + 0.04, n: 9 });
+    root.add(loft(T0, T1, tr, -1, 1, o.trailer, 40, 16));
+    root.add(loft(T0, T1, tr, -0.6, -0.5, o.stripe, 40, 2, 0.006));
+    root.add(loft(T0, T0 + 0.1, tr, -0.45, -0.3, M.tail, 6, 2, 0.008));
+    root.add(box(o.trailerLen - 0.6, 0.3, 1.1, M.trim, (T0 + T1) / 2, 0.82));
+    addWheels(root, [T0 + 1.9, T0 + 0.8], 1.08, 0.52, 0.36);
+  } else {
+    root.add(loft(C0 - 0.05, C0 + 0.1, cab, -0.4, -0.25, M.tail, 6, 2, 0.008));
+  }
+  root.add(box(C1 - C0 + 0.6, 0.3, 1.1, M.trim, (C0 + C1) / 2 - 0.3, 0.72));
+  addWheels(root, [4.35, 2.55, 1.45], 1.1, 0.52, 0.36);
   return root;
 }
 
@@ -340,6 +384,55 @@ function makeOptimus(opts: Partial<BotOpts> = {}): THREE.Group {
   return root;
 }
 
+// ---------- Humanoid look-alike: smooth helmet head with a flush black glass face, no nose ----------
+interface HumOpts { body: THREE.Material; joint: THREE.Material; face: THREE.Material; slim: number; tall: number }
+const HUM: HumOpts = { body: M.white, joint: M.trim, face: M.glass, slim: 1, tall: 1 };
+
+function makeHumanoid(opts: Partial<HumOpts> = {}): THREE.Group {
+  const o = { ...HUM, ...opts };
+  const root = new THREE.Group();
+  root.name = 'optimus';
+  const ell = (sx: number, sy: number, sz: number, mat: THREE.Material, x: number, y: number, z = 0, seg = 28) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7)), mat);
+    m.scale.set(sx, sy, sz);
+    m.position.set(x, y, z);
+    root.add(m);
+    return m;
+  };
+  const cap = (r: number, len: number, mat: THREE.Material, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r * o.slim, len, 8, 20), mat);
+    m.position.set(x, y, z);
+    root.add(m);
+    return m;
+  };
+  // head: a rounded helmet, its front covered by a smooth glass face that follows the same curve
+  ell(0.112, 0.128, 0.102, o.body, -0.006, 1.62);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28, Math.PI * 0.6, Math.PI * 0.8, Math.PI * 0.2, Math.PI * 0.52), o.face);
+  face.scale.set(0.116, 0.13, 0.104);
+  face.position.set(-0.004, 1.62, 0);
+  root.add(face);
+  cap(0.045, 0.06, o.joint, 0, 1.47, 0); // neck
+  // torso: a chest plate tapering into a dark waist, then the pelvis
+  const chest = cap(0.15, 0.2, o.body, 0, 1.24, 0);
+  chest.scale.set(0.72, 1, 1.15);
+  ell(0.08, 0.09, 0.12, o.joint, 0, 1.03);
+  ell(0.09, 0.07, 0.135, o.body, 0, 0.91);
+  for (const s of [-1, 1]) {
+    ell(0.058, 0.058, 0.058, o.joint, 0, 1.37, s * 0.215); // shoulder
+    cap(0.047, 0.18, o.body, 0, 1.2, s * 0.245); // upper arm
+    ell(0.042, 0.042, 0.042, o.joint, 0, 1.065, s * 0.245); // elbow
+    cap(0.042, 0.16, o.body, 0.01, 0.93, s * 0.245); // forearm
+    ell(0.036, 0.055, 0.03, o.joint, 0.015, 0.79, s * 0.245); // hand
+    ell(0.06, 0.06, 0.06, o.joint, 0, 0.83, s * 0.095); // hip
+    cap(0.07, 0.26, o.body, 0, 0.66, s * 0.095); // thigh
+    ell(0.055, 0.055, 0.055, o.joint, 0.005, 0.475, s * 0.095); // knee
+    cap(0.056, 0.27, o.body, 0, 0.28, s * 0.095); // shin
+    root.add(box(0.21, 0.055, 0.085, o.joint, 0.04, 0.03, s * 0.095)); // foot
+  }
+  root.scale.setScalar(o.tall);
+  return root;
+}
+
 async function exportGlb(obj: THREE.Object3D, file: string) {
   const exporter = new GLTFExporter();
   const scene = new THREE.Scene();
@@ -349,19 +442,8 @@ async function exportGlb(obj: THREE.Object3D, file: string) {
   console.log(file, (buf.byteLength / 1024).toFixed(1) + ' KB');
 }
 
-/** Low-poly look: split shared vertices so every triangle is lit flat. */
-function faceted(g: THREE.Group): THREE.Group {
-  g.traverse((m) => {
-    const mesh = m as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
-    geo.computeVertexNormals();
-    mesh.geometry = geo;
-  });
-  return g;
-}
-
 // Variant 1 of each vehicle is the default file (assets/models/<type>.glb); 2–6 live in variants/.
+// The last slot keeps the previous default so nothing is lost.
 export const VARIANTS: Record<string, { name: string; make: () => THREE.Group }[]> = {
   cab: [
     { name: 'Original', make: () => makeCab() },
@@ -369,31 +451,31 @@ export const VARIANTS: Record<string, { name: string; make: () => THREE.Group }[
     { name: 'Crisp', make: () => makeCab({ n: 6, canopyN: 3.6, noseR: 0.3, tailR: 0.16, lightW: 0.16 }) },
     { name: 'Two-tone', make: () => makeCab({ twoTone: true, spine: true }) },
     { name: 'Bubble', make: () => makeCab({ half: 1.85, roof: 1.42, screenX: 1.25, n: 2.8, canopyN: 2.0, wheelR: 0.4 }) },
-    { name: 'Faceted', make: () => faceted(makeCab({ n: 3 })) },
+    { name: 'Wide stance', make: () => makeCab({ rearW: 0.95, n: 4, wheelR: 0.4, lightW: 0.14 }) },
   ],
   van: [
-    { name: 'Original', make: () => makeVan() },
-    { name: 'Streamliner', make: () => makeVan({ half: 3.9, slope: 0.55, endR: 1.3 }) },
-    { name: 'Panorama', make: () => makeVan({ glass: [0.0, 0.92] }) },
-    { name: 'Two-tone', make: () => makeVan({ twoTone: true }) },
-    { name: 'Pill', make: () => makeVan({ half: 3.1, height: 2.15, endR: 1.4, n: 3.4 }) },
-    { name: 'Faceted', make: () => faceted(makeVan({ n: 4 })) },
+    { name: 'Streamliner', make: () => makeRobovan() },
+    { name: 'Silver', make: () => makeRobovan({ body: M.silver }) },
+    { name: 'Two-tone', make: () => makeRobovan({ lower: M.gunmetal }) },
+    { name: 'Long & low', make: () => makeRobovan({ half: 4.2, height: 1.9, topR: 2.3 }) },
+    { name: 'Panorama', make: () => makeRobovan({ glass: [0.85, 1.9] }) },
+    { name: 'Previous', make: () => makeVan() },
   ],
   semi: [
-    { name: 'Original', make: () => makeSemi() },
-    { name: 'Aero', make: () => makeSemiLoft() },
-    { name: 'Gold trailer', make: () => makeSemiLoft({ trailer: 'gold' }) },
-    { name: 'Wedge', make: () => makeSemiLoft({ nose: 0.4, n: 6, screen: 0.35, trailer: 'dark' }) },
-    { name: 'Short haul', make: () => makeSemiLoft({ trailerLen: 6.6, nose: 1.2 }) },
-    { name: 'Faceted', make: () => faceted(makeSemiLoft()) },
+    { name: 'Glass face', make: () => makeSemiNew() },
+    { name: 'Gold trailer', make: () => makeSemiNew({ trailer: M.gold, stripe: M.trim }) },
+    { name: 'Dark trailer', make: () => makeSemiNew({ trailer: M.gunmetal }) },
+    { name: 'Short haul', make: () => makeSemiNew({ trailerLen: 6.6 }) },
+    { name: 'Tractor only', make: () => makeSemiNew({ trailer: null }) },
+    { name: 'Previous', make: () => makeSemi() },
   ],
   optimus: [
-    { name: 'Original', make: () => makeOptimus() },
-    { name: 'Slim', make: () => makeOptimus({ slim: 0.8, tall: 1.08 }) },
-    { name: 'Midnight', make: () => makeOptimus({ body: M.gunmetal, joint: M.white }) },
-    { name: 'Gold trim', make: () => makeOptimus({ joint: M.gold, accent: M.head }) },
-    { name: 'Heavy', make: () => makeOptimus({ bulk: 1.25, slim: 1.2 }) },
-    { name: 'Faceted', make: () => faceted(makeOptimus()) },
+    { name: 'Glass face', make: () => makeHumanoid() },
+    { name: 'Silver', make: () => makeHumanoid({ body: M.silver }) },
+    { name: 'Midnight', make: () => makeHumanoid({ body: M.gunmetal, joint: M.trim }) },
+    { name: 'Gold', make: () => makeHumanoid({ body: M.gold }) },
+    { name: 'Slim', make: () => makeHumanoid({ slim: 0.85, tall: 1.05 }) },
+    { name: 'Previous', make: () => makeOptimus() },
   ],
 };
 

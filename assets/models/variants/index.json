@@ -5,30 +5,30 @@
     "Crisp",
     "Two-tone",
     "Bubble",
-    "Faceted"
+    "Wide stance"
   ],
   "van": [
-    "Original",
     "Streamliner",
-    "Panorama",
+    "Silver",
     "Two-tone",
-    "Pill",
-    "Faceted"
+    "Long & low",
+    "Panorama",
+    "Previous"
   ],
   "semi": [
-    "Original",
-    "Aero",
+    "Glass face",
     "Gold trailer",
-    "Wedge",
+    "Dark trailer",
     "Short haul",
-    "Faceted"
+    "Tractor only",
+    "Previous"
   ],
   "optimus": [
-    "Original",
-    "Slim",
+    "Glass face",
+    "Silver",
     "Midnight",
-    "Gold trim",
-    "Heavy",
-    "Faceted"
+    "Gold",
+    "Slim",
+    "Previous"
   ]
 }
