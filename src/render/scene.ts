@@ -13,6 +13,7 @@ import { Markers } from './markers';
 import { FleetView } from './fleet';
 import { Sparks } from './particles';
 import { CityGround } from './ground';
+import { FleetSwarm } from './swarm';
 import { GlobeCamera } from './camera';
 import { loadModel, type FlatModel } from './models';
 import { CITIES, VEHICLES, type VehicleType } from '../game/world';
@@ -86,6 +87,8 @@ export async function createScene(
   scene.add(ground.group);
   const fleet = new FleetView(models, q.maxVehiclesPerCity);
   scene.add(fleet.group);
+  const swarm = new FleetSwarm();
+  scene.add(swarm.points);
   const sparks = new Sparks(q.tier === 'desktop' ? 1600 : 800, q.pixelRatio);
   scene.add(sparks.points);
 
@@ -151,6 +154,7 @@ export async function createScene(
     project,
     syncWorld(cities) {
       fleet.sync(cities);
+      swarm.sync(cities);
       ground.sync(Object.keys(cities));
       const sizes: Record<string, number> = {};
       for (const [id, f] of Object.entries(cities)) sizes[id] = f.cab + f.van + f.semi + f.optimus;
@@ -174,7 +178,9 @@ export async function createScene(
       }
       markers.update(dt, time, cam.dist);
       fleet.update(time);
-      fleet.setTrailFade(THREE.MathUtils.clamp(0.55 + (cam.dist - 1) * 2, 0.55, 1));
+      // street-level trails; from orbit the swarm dots take over
+      fleet.setTrailFade(1 - THREE.MathUtils.smoothstep(cam.dist, 1.1, 1.35));
+      swarm.update(time, cam.dist);
       fleet.setCameraDistance(cam.dist);
       ground.setCameraDistance(cam.dist);
       // sparks are sized for orbit; scale them down near the ground

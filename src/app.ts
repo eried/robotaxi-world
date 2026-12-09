@@ -543,6 +543,15 @@ export class App {
     const cityIdx = p.kind === 'skill' ? (this.selected >= 0 ? this.selected : CITY_INDEX[s.startCity]) : CITY_INDEX[p.city];
     this.audio.buy(cityIdx);
     if (btn) { btn.classList.remove('is-pop'); void btn.offsetWidth; btn.classList.add('is-pop'); }
+    const gain = totalIncome(this.state) - totalIncome(before);
+    if (gain > 0) {
+      const pt = this.scene.project(cityIdx);
+      if (pt) {
+        const el = h('div', { class: 'float float--gain', style: `left:${pt.x}px;top:${pt.y - 34}px` }, `+${fmt(gain)} mi/s`);
+        this.els.floats.append(el);
+        setTimeout(() => el.remove(), 1900);
+      }
+    }
     if (p.kind !== 'skill') {
       this.scene.syncWorld(this.state.cities);
       this.scene.sparks.burst(this.scene.markers.positions[cityIdx], p.kind === 'city' ? 80 : 26, p.kind === 'city' ? 1.6 : 1);

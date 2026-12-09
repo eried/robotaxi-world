@@ -26,8 +26,11 @@ test('play three minutes', async ({ page }, info) => {
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __rwReady?: number }).__rwReady, null, { timeout: 60000 });
   const readyMs = Date.now() - t0;
-  await page.waitForTimeout(500);
   bytesAtReady = bytes;
+  // wait for the loader to fade and the title animation to settle before capturing the title
+  await page.locator('.screen.title:not(.is-hidden)').waitFor();
+  await page.locator('#loading.is-hidden').waitFor({ state: 'attached' });
+  await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}/00-title.png` });
 
   await tap(page, '#play');
