@@ -107,9 +107,23 @@ export interface EarthTextures {
   night: THREE.CanvasTexture;
   mask: THREE.CanvasTexture;
   clouds: THREE.CanvasTexture;
+  /** Natural Earth shaded relief (flat = 206/255) and a baked "how mountainous" map. */
+  relief: THREE.Texture;
+  rugged: THREE.Texture;
+}
+
+function loadData(url: string, anisotropy: number): Promise<THREE.Texture> {
+  return new THREE.TextureLoader().loadAsync(url).then((t) => {
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = anisotropy;
+    return t;
+  });
 }
 
 export async function buildEarthTextures(landUrl: string, size: number, anisotropy: number): Promise<EarthTextures> {
+  const base = landUrl.slice(0, landUrl.lastIndexOf('/') + 1);
+  const reliefP = loadData(`${base}relief-${size >= 4096 ? 4096 : 2048}.jpg`, anisotropy);
+  const ruggedP = loadData(`${base}rugged-1024.jpg`, 1);
   const topo = (await (await fetch(landUrl)).json()) as Topology;
   const rings = landRings(topo);
   const W = size, H = size / 2;
@@ -236,7 +250,8 @@ export async function buildEarthTextures(landUrl: string, size: number, anisotro
     t.minFilter = THREE.LinearMipmapLinearFilter;
     return t;
   };
-  return { day: mk(day, true), night: mk(night, true), mask: mk(mask, false), clouds: mk(clouds, false) };
+  const [relief, rugged] = await Promise.all([reliefP, ruggedP]);
+  return { day: mk(day, true), night: mk(night, true), mask: mk(mask, false), clouds: mk(clouds, false), relief, rugged };
 }
 
 /** Colour a mask. fromLuma: source is an opaque black/white mask; otherwise its alpha is used. */

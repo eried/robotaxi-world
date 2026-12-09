@@ -30,6 +30,8 @@ export function createGlobe(tex: EarthTextures, q: Quality): Globe {
   const uniforms = {
     nightMap: { value: tex.night },
     maskMap: { value: tex.mask },
+    reliefMap: { value: tex.relief },
+    ruggedMap: { value: tex.rugged },
     sunDirView,
     nightBoost: { value: 2.4 },
   };
@@ -39,7 +41,26 @@ export function createGlobe(tex: EarthTextures, q: Quality): Globe {
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D nightMap; uniform sampler2D maskMap; uniform vec3 sunDirView; uniform float nightBoost;`,
+        uniform sampler2D nightMap; uniform sampler2D maskMap; uniform vec3 sunDirView; uniform float nightBoost;
+        uniform sampler2D reliefMap; uniform sampler2D ruggedMap;`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          // terrain: real mountain ranges from Natural Earth relief, rock on rugged ground, snow on the highest
+          float lm = texture2D(maskMap, vMapUv).r;
+          float rel = texture2D(reliefMap, vMapUv).r / 0.808;
+          float rug = texture2D(ruggedMap, vMapUv).r;
+          vec3 c = diffuseColor.rgb;
+          vec3 rock = vec3(0.16, 0.13, 0.10) * (0.8 + 2.0 * c.g);
+          c = mix(c, rock, smoothstep(0.2, 0.85, rug) * 0.6);
+          float snow = smoothstep(0.62, 1.0, rug) * smoothstep(0.9, 1.08, rel);
+          c = mix(c, vec3(0.62, 0.66, 0.72), snow * 0.7);
+          float shade = clamp(pow(max(rel, 0.0), 1.7), 0.3, 1.45);
+          c *= mix(1.0, shade, 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, c, lm);
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',

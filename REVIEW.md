@@ -254,3 +254,19 @@ Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 
 - **Grey settlement is faint now:** half see-through, lower, low contrast, and it sinks into the ground at the edge of the generated patch so there is no rim.
 
 **Tests:** 69/69 unit; e2e pass, 0 errors. Car 60 avg / 60 p5 / 50 min, phone 60 / 60 / 48.
+
+## Round 11: real terrain
+
+**Built** (user request: the world looks too plain)
+- **Real mountains** from Natural Earth's public-domain 1:50m shaded relief, baked by `scripts/bake-relief.py`:
+  - `relief-4096.jpg` (desktop) and `relief-2048.jpg` (car and phone)
+  - a 1024 px ruggedness map
+- **Globe shader:** multiplies the relief into the land colour, tints rugged ground towards rock, and puts snow on the highest ridges. The Andes, Himalayas, Rockies, Alps and Zagros now read at every zoom.
+- **Size:** about 570 KB extra; load is 3.8 MB in the car and 3.5 MB on the phone.
+
+**Tests:** 69/69 unit; 30/30 licences; e2e pass, 0 errors.
+
+| Profile | fps avg | 1% low | Min |
+|---|---|---|---|
+| Car | 59 | 44 | 31 |
+| Phone | 60 | 59 | 48 |
