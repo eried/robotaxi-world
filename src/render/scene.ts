@@ -83,7 +83,7 @@ export async function createScene(
   scene.add(globe.group);
   const markers = new Markers();
   scene.add(markers.group);
-  const ground = new CityGround(q.tier === 'phone' ? 512 : 1024);
+  const ground = new CityGround(q.tier === 'phone' ? 512 : 1024, q.tier === 'desktop' ? 3 : 2);
   scene.add(ground.group);
   const fleet = new FleetView(models, q.maxVehiclesPerCity);
   scene.add(fleet.group);

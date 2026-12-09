@@ -169,3 +169,36 @@ The single low fps sample on the car profile did not repeat in the 5th percentil
 | Phone | 60 | 59 | 52 |
 
 **Known flake:** Vitest sometimes fails to start ("reading 'config'") while a Vite dev server is rebuilding its dependency cache. No test fails; a rerun passes.
+
+**Round 5 review** (fresh reviewer, screenshots only)
+
+| Area | Score | Evidence |
+|---|---|---|
+| Clarity | 3 | Clean picker and goal pill. The first cab is never seen, and the "+mi/s" float is pinned in screen space. |
+| Feel | 2 | Mid-zoom frames look alike; buying 22 cabs looks like buying 3. |
+| Depth | 2 | Codex hints repeat; a 26.7K city wall; reads "Train" as flat 300 (it isn't: it grows with bought levels). |
+| Visual | 3 | Good models and title. The globe is soft at play zoom; street view was flat tiles. |
+| Performance | 4 | 59 fps, 3.4 MB, no errors. |
+| Tone | 3 | Witty codex, boilerplate elsewhere, no satire in play. |
+
+Weakest screen: the main play view at mid zoom. Three biggest problems:
+1. You never see your fleet.
+2. No decisions after two minutes (codex as planning tool, city wall).
+3. The globe looks cheap at play zoom.
+
+Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 budgeted); float text overlaps the goal pill; oversized phone mute button; donut wasted with one vehicle type.
+
+## Round 6
+
+**Built** (problem 1: see your fleet)
+- **3D skylines in street view:** each owned city gets an instanced skyline on its blocks. A downtown core of towers, mid-rise around it, low blocks at the edge so traffic stays visible, tinted facades with lit windows. Buildings rise out of the ground as the camera comes down, and parks stay open. One draw call per city; phone and car tiers place fewer buildings.
+- **Phone fix:** the sheet reserves the nav's real height (88 px) and rests at 48%, so the 2×2 grid's buy buttons are no longer clipped.
+
+**Tests:** 65/65 unit + economy; licences 27/27; e2e pass, 0 errors.
+
+| Profile | fps avg | 5th percentile | Min | Note |
+|---|---|---|---|---|
+| Car | 60 | 60 | 53 | Clean rerun. A first run sharing the GPU with a preview browser showed a 28 fps 5th percentile. |
+| Phone | 60 | 59 | 53 | |
+
+**Next:** fly closer on purchase so new vehicles are seen arriving; anchor gain floats to the city; codex as a planning tool.
