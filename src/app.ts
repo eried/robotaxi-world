@@ -151,13 +151,13 @@ export class App {
     const play = h('button', { class: 'btn btn--gold focusable', id: 'play', onclick: () => this.onPlay() }, hasSave ? 'Continue' : 'Play');
     t.append(
       h('div', { class: 'title__logo' },
-        h('div', { class: 'title__kicker' }, 'A satirical robotaxi game'),
+        h('div', { class: 'title__kicker' }, 'A fan-made robotaxi game'),
         h('div', { class: 'title__name' }, 'Robotaxi', h('br'), 'World'),
         h('div', { class: 'title__tag' }, 'Start with one gold cab and put the whole planet on autopilot.'),
       ),
       h('div', { class: 'title__actions' },
         play,
-        h('button', { class: 'btn focusable', onclick: () => { this.audio.start(); this.audio.click(); this.onPlay(); this.openTab('menu'); } }, 'Credits'),
+        h('button', { class: 'btn focusable', id: 'credits', onclick: () => this.showCredits() }, 'Credits'),
       ),
       h('div', { class: 'title__foot' }, 'Fan-made concept. Not affiliated with Tesla.'),
     );
@@ -166,6 +166,22 @@ export class App {
     this.focusIndex = -1;
     // globe sits low on the title so the logo reads against space
     this.scene.camera.setViewShift(0, 0.3);
+  }
+
+  // credits get their own screen: no game state needed, nothing else opens behind it
+  private showCredits() {
+    this.audio.start();
+    this.audio.click();
+    const t = this.els.title;
+    t.innerHTML = '';
+    t.append(
+      h('div', { class: 'title__credits' },
+        h('div', { class: 'panel__eyebrow' }, 'Credits'),
+        renderCredits(),
+        h('button', { class: 'btn btn--gold focusable', id: 'credits-back', style: 'margin-top:16px', onclick: () => { this.audio.click(); this.showTitle(); } }, 'Back'),
+      ),
+    );
+    this.focusIndex = -1;
   }
 
   private onPlay() {
@@ -708,7 +724,12 @@ export class App {
       if (e.repeat && !e.key.startsWith('Arrow')) return;
       const k = e.key;
       if (k === 'm' || k === 'M') return this.toggleMute();
-      if (this.mode === 'title') { if (k === 'Enter' || k === ' ') this.onPlay(); return; }
+      if (this.mode === 'title') {
+        const inCredits = !!this.els.title.querySelector('.title__credits');
+        if (inCredits) { if (k === 'Escape' || k === 'Backspace' || k === 'Enter') this.showTitle(); }
+        else if (k === 'Enter' || k === ' ') this.onPlay();
+        return;
+      }
       if (this.mode === 'pick') {
         if (k === 'Enter' || k === ' ') this.confirmStart();
         else if (k.startsWith('Arrow')) this.pickStart(this.snapFrom(this.pickCity, k));

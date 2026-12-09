@@ -59,6 +59,7 @@ button { font: inherit; color: inherit; }
 .title__tag { color: var(--ink-100); text-shadow: 0 0 18px rgba(5, 9, 24, 0.95), 0 1px 3px rgba(5, 9, 24, 0.9); padding: 6px 18px; background: rgba(5, 9, 24, 0.7); display: inline-block; font-size: clamp(16px, 1.6vw, 22px); margin-top: var(--s4); }
 .title__actions { display: flex; gap: var(--s4); flex-wrap: wrap; justify-content: center; }
 .title__foot { color: var(--ink-500); font-size: 13px; }
+.title__credits { align-self: center; width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; padding: var(--s4); background: var(--glass-strong); border: 1px solid var(--line); }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Buttons ---------- */
