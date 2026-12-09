@@ -4,7 +4,7 @@ Each round: build the top item, run every test, then a fresh reviewer (a subagen
 
 ## Backlog (highest first)
 
-1. **You never see what you buy.** In orbit the fleet is invisible, so 24 cabs look like 3. → Make the owned fleet visible as gold traffic around each city, scaled to fleet size, and give each purchase a visible arrival.
+1. ~~You never see what you buy~~ (round 2: fleet swarm). Round 3: the night-side metro glow at every city drowns the fleet → dim unowned cities.
 2. **Purchases are not decisions.** Skills all cost a flat 300, buttons show bare numbers, and the jump to city 5 is a wall. → Show "+X mi/s" on buy buttons, mark the best value, make skill costs grow, and smooth the city cost curve.
 3. **Phone layout buries the game.** The panel covers about 60% of the screen and toasts stack over the HUD. → Compact one-line rows in a 40% sheet, one toast at a time, a HUD scrim.
 4. **Street view looks like a debug grid.** → Extruded buildings, per-trait terrain and props, ride pins.
@@ -46,3 +46,71 @@ Each round: build the top item, run every test, then a fresh reviewer (a subagen
 3. The phone layout buries the game.
 
 **Fix this round:** see Round 2.
+
+---
+
+## Round 2 — make buying visible
+
+**Built:**
+- Orbit-level fleet swarm: one gold comet per vehicle circling its city, in lanes by type, with a flash when bought.
+- A "+X mi/s" float on every purchase.
+- Readable title tagline and HUD over bright clouds.
+- The e2e test now captures the real title screen, not the loader.
+
+**Tests**
+
+| Check | Result |
+|---|---|
+| Unit and economy | 65/65 pass |
+| Playwright, 1920x1200 | pass. Average 60 fps, minimum 57; 0 console errors; 4 cities in 3 min |
+| Playwright, 390x844 | pass. Average 60 fps, minimum 54; 0 console errors; 4 cities in 3 min |
+| Licence check | 6/6 |
+
+One Vitest run straight after Playwright failed to start ("Cannot read properties of undefined (reading 'config')"). Run on its own, all 65 tests passed. This is a tooling flake, not a test change.
+
+**Scores** (fresh reviewer, screenshots only)
+
+| Area | Score | Evidence |
+|---|---|---|
+| First-minute clarity | 3 | The picker and the goal pill make the loop clear. Nothing explains traits, the progress bar under prices, or the codex. |
+| Feel | 2 | On the night side the fleet is lost: unowned cities glow as brightly as owned ones (07-t120s, 08-t140s). The gain float sat behind the city label. |
+| Depth | 2 | The codex unlocks just by owning a two-trait city, all 8 skills cost 300, and you never choose a route. |
+| Visual quality | 2 | The globe and panels are competent. Clouds are a low-resolution smear. Street view is flat placeholder art. |
+| Performance | 5 | 60 fps, a 2.9 MB load, ready in about 2.5 s, no errors. |
+| Tone | 4 | Good copy, a consistent palette, a confident title. |
+
+**Weakest screen:** street view (again).
+
+**Three biggest problems**
+1. Buying still has no clear result in the main view. The night-side metro glow drowns the fleet, so owned and unowned cities look alike.
+2. Owned and unowned cities are hard to tell apart, and the phone layout breaks down: a 55% sheet, missing chips, toasts over the HUD.
+3. Depth is labelled, not played: skills all cost the same, the codex is automatic, and there is no route choice.
+
+**Fix this round:** see Round 3.
+
+---
+
+## Round 3 — tell owned cities apart, rebuild the robotaxi models
+
+**Built:**
+- **Dimmer unowned cities:** the night-lights texture no longer paints a bright metro cluster at every game city, so only owned cities (gold markers and traffic) glow at night.
+- **Larger fleet traffic:** bigger swarm dots, and the "+X mi/s" float now sits above the city label.
+- **Duplicate toasts fixed:** the periodic skill check re-announced events a purchase had already reported.
+- **Mute button:** no longer shows through the side panel on desktop.
+- **New Cybercab and Robovan models:** after the user asked for closer likenesses, I searched for CC0 Cybercab and Robovan models and found none. Every result was paid, royalty-free with no-AI terms, or editorial-only. Both models are now generated as lofted hulls: smooth bodies swept through rounded cross-sections, still our own meshes with no logos.
+  - Cybercab: teardrop plan, one dark canopy from a steep screen into a long fastback, full-width front and rear light bars, aero-covered wheels.
+  - Robovan: a long capsule with a wraparound glass band, wraparound light lines and hidden wheels.
+- **Street view:** vehicles are drawn 1.8× life size so they read. They are built only for cities near the camera (so the per-city cap rose from 10 to 30 on desktop) and hidden in orbit, where the swarm takes over.
+
+**Tests**
+
+| Check | Result |
+|---|---|
+| Unit and economy | 65/65 pass |
+| Playwright, 1920x1200 | pass. Average 59 fps, 5th percentile 60, one 25 fps sample; 0 console errors |
+| Playwright, 390x844 | pass. Average 60 fps, minimum 54; 0 console errors |
+| Licence check | 6/6 |
+
+The single low fps sample on the car profile did not repeat in the 5th percentile across two runs. Watch it.
+
+![Vehicles](docs/screenshots/vehicles.png)

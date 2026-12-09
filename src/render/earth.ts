@@ -209,14 +209,15 @@ export async function buildEarthTextures(landUrl: string, size: number, anisotro
   for (const c of CITIES) {
     const cx = ((c.lon + 180) / 360) * W;
     const cy = ((90 - c.lat) / 180) * H;
-    dot(cx, cy, 22 * px, 0.55);
-    for (let i = 0; i < 160; i++) {
+    // modest metro glow: owned cities get their light from the gold markers instead
+    dot(cx, cy, 14 * px, 0.16);
+    for (let i = 0; i < 70; i++) {
       const r = Math.pow(rand(), 1.8) * 40 * px;
       const a = rand() * Math.PI * 2;
       const x = cx + Math.cos(a) * r * 1.3;
       const y = cy + Math.sin(a) * r;
       if (!onLand(x, y)) continue;
-      dot(x, y, (1.2 + rand() * 2.5) * px, 0.35 + rand() * 0.4);
+      dot(x, y, (1 + rand() * 2) * px, 0.15 + rand() * 0.2);
     }
   }
 

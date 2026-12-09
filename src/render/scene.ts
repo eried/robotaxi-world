@@ -12,7 +12,7 @@ import { createGlobe, type Globe } from './globe';
 import { Markers } from './markers';
 import { FleetView } from './fleet';
 import { Sparks } from './particles';
-import { CityGround } from './ground';
+import { CityGround, cityFrame } from './ground';
 import { FleetSwarm } from './swarm';
 import { GlobeCamera } from './camera';
 import { loadModel, type FlatModel } from './models';
@@ -88,6 +88,9 @@ export async function createScene(
   const fleet = new FleetView(models, q.maxVehiclesPerCity);
   scene.add(fleet.group);
   const swarm = new FleetSwarm();
+  // street-level vehicles are only built for cities near the camera focus
+  let allCities: Record<string, Fleet> = {};
+  let nearKey = '';
   scene.add(swarm.points);
   const sparks = new Sparks(q.tier === 'desktop' ? 1600 : 800, q.pixelRatio);
   scene.add(sparks.points);
@@ -153,7 +156,8 @@ export async function createScene(
     },
     project,
     syncWorld(cities) {
-      fleet.sync(cities);
+      allCities = cities;
+      nearKey = '';
       swarm.sync(cities);
       ground.sync(Object.keys(cities));
       const sizes: Record<string, number> = {};
@@ -178,6 +182,14 @@ export async function createScene(
       }
       markers.update(dt, time, cam.dist);
       fleet.update(time);
+      const streets = cam.dist < 1.4;
+      fleet.group.visible = streets;
+      if (streets) {
+        const near: Record<string, Fleet> = {};
+        for (const id in allCities) if (cityFrame(id).n.dot(cam.focus) > 0.9985) near[id] = allCities[id];
+        const key = Object.keys(near).map((id) => `${id}:${JSON.stringify(near[id])}`).join('|');
+        if (key !== nearKey) { nearKey = key; fleet.sync(near); }
+      }
       // street-level trails; from orbit the swarm dots take over
       fleet.setTrailFade(1 - THREE.MathUtils.smoothstep(cam.dist, 1.1, 1.35));
       swarm.update(time, cam.dist);

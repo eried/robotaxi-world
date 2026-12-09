@@ -7,6 +7,7 @@ Fan-made concept. Not affiliated with Tesla.
 ![Title screen](docs/screenshots/title.png)
 ![Playing on a 1920x1200 car screen](docs/screenshots/play-car.png)
 ![Street view](docs/screenshots/street-view.png)
+![Cybercab- and Robovan-style models](docs/screenshots/vehicles.png)
 <img src="docs/screenshots/play-phone.png" alt="Playing on a phone" width="260">
 
 ## Play

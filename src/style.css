@@ -219,3 +219,6 @@ button { font: inherit; color: inherit; }
   .title__logo { top: 14vh; }
   .codex { grid-template-columns: 1fr; }
 }
+
+/* the side panel covers the top-right corner on wide screens; sound stays reachable from Menu */
+@media (min-width: 721px) { .topright.is-under-panel { opacity: 0; pointer-events: none !important; } }

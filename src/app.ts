@@ -249,6 +249,7 @@ export class App {
     this.tab = tab;
     this.els.nav.querySelectorAll<HTMLElement>('.nav__btn').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
     this.els.panel.classList.toggle('is-hidden', !tab);
+    this.els.top.classList.toggle('is-under-panel', !!tab);
     this.updateViewShift();
     this.resetArmed = false;
     if (tab) this.renderPanel();
@@ -547,7 +548,7 @@ export class App {
     if (gain > 0) {
       const pt = this.scene.project(cityIdx);
       if (pt) {
-        const el = h('div', { class: 'float float--gain', style: `left:${pt.x}px;top:${pt.y - 34}px` }, `+${fmt(gain)} mi/s`);
+        const el = h('div', { class: 'float float--gain', style: `left:${pt.x}px;top:${pt.y - 78}px` }, `+${fmt(gain)} mi/s`);
         this.els.floats.append(el);
         setTimeout(() => el.remove(), 1900);
       }
@@ -561,6 +562,7 @@ export class App {
       this.renderPanel();
     } else if (p.kind === 'vehicle' && before.cities[p.city][p.vehicle] === 0) this.renderPanel();
     this.announce(before, this.state);
+    this.xpCheck = this.state; // already announced; keep the periodic check from repeating it
     this.refreshPanel();
     return true;
   }

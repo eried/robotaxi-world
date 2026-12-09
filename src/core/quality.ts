@@ -13,9 +13,9 @@ export interface Quality {
 }
 
 export const TIERS: Record<Tier, Omit<Quality, 'tier' | 'pixelRatio'> & { maxDpr: number }> = {
-  desktop: { maxDpr: 2, msaa: 4, shadowSize: 2048, bloomScale: 1, textureSize: 4096, stars: 4000, maxVehiclesPerCity: 10, sphereSegments: 160 },
-  car: { maxDpr: 1, msaa: 4, shadowSize: 1024, bloomScale: 0.5, textureSize: 2048, stars: 2000, maxVehiclesPerCity: 6, sphereSegments: 112 },
-  phone: { maxDpr: 1.5, msaa: 0, shadowSize: 1024, bloomScale: 0.5, textureSize: 2048, stars: 1500, maxVehiclesPerCity: 5, sphereSegments: 96 },
+  desktop: { maxDpr: 2, msaa: 4, shadowSize: 2048, bloomScale: 1, textureSize: 4096, stars: 4000, maxVehiclesPerCity: 30, sphereSegments: 160 },
+  car: { maxDpr: 1, msaa: 4, shadowSize: 1024, bloomScale: 0.5, textureSize: 2048, stars: 2000, maxVehiclesPerCity: 16, sphereSegments: 112 },
+  phone: { maxDpr: 1.5, msaa: 0, shadowSize: 1024, bloomScale: 0.5, textureSize: 2048, stars: 1500, maxVehiclesPerCity: 14, sphereSegments: 96 },
 };
 
 /** Pick a tier from the user agent and screen. `?quality=car` overrides it. */

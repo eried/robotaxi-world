@@ -51,7 +51,7 @@ export class FleetSwarm {
           vFlash = aBirth > 0.0 ? exp(-age * 2.2) * step(0.0, age) : 0.0;
           vColor = aColor;
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = facing * pixel * (4.6 * aOrbit.w * (0.35 + 0.65 * vTail) + (aTail < 0.5 ? vFlash * 18.0 : 0.0));
+          gl_PointSize = facing * pixel * (6.0 * aOrbit.w * (0.35 + 0.65 * vTail) + (aTail < 0.5 ? vFlash * 18.0 : 0.0));
         }`,
       fragmentShader: /* glsl */ `
         uniform float fade; varying vec3 vColor; varying float vFlash; varying float vTail;

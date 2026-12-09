@@ -18,7 +18,7 @@ interface Slot {
 
 const TYPES: VehicleType[] = ['cab', 'van', 'semi', 'optimus'];
 // true-to-life proportions: about 1.6e-4 world units per metre (optimus enlarged so it reads)
-const SCALE: Record<VehicleType, number> = { cab: 0.00016, van: 0.00016, semi: 0.00016, optimus: 0.0003 };
+const SCALE: Record<VehicleType, number> = { cab: 0.00029, van: 0.00026, semi: 0.00024, optimus: 0.00045 };
 const TRAIL_COLOR: Record<VehicleType, THREE.Color> = {
   cab: new THREE.Color('#ffc65a'),
   van: new THREE.Color('#58f0e0'),
