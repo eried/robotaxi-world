@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Robotaxi World · model gallery</title>
+<style>
+  :root { --navy: #070b1a; --gold: #f2bd56; --teal: #3fd8c9; --ink: #e8ecf6; --dim: #8a93ad; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--navy); color: var(--ink); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 16px 24px; position: sticky; top: 0; background: rgba(7, 11, 26, 0.92); z-index: 2; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  h1 { font-size: 20px; margin: 0; color: var(--gold); }
+  header p { margin: 0; color: var(--dim); flex: 1; }
+  .play { background: linear-gradient(180deg, #ffd27a, #e3a23a); color: #0b1226; border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 800; font-size: 15px; cursor: pointer; text-decoration: none; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }
+  main { position: relative; z-index: 1; padding: 8px 24px 40px; }
+  h2 { font-size: 14px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--teal); margin: 22px 0 10px; }
+  .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .cell { height: 210px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); position: relative; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+  .cell:hover { border-color: rgba(242, 189, 86, 0.5); }
+  .cell.is-picked { border: 2px solid var(--gold); background: rgba(242, 189, 86, 0.06); }
+  .cell span { position: absolute; left: 12px; bottom: 10px; font-weight: 700; }
+  .cell b { position: absolute; right: 12px; bottom: 10px; color: var(--gold); font-size: 12px; opacity: 0; }
+  .cell.is-picked b { opacity: 1; }
+  .cell i { position: absolute; left: 12px; top: 10px; font-style: normal; color: var(--dim); font-size: 12px; }
+  @media (max-width: 900px) { .row { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header>
+  <h1>Model gallery</h1>
+  <p>Pick one look per vehicle. Your picks are saved in this browser and used by the game straight away.</p>
+  <a class="play" href="../index.html">Play with these</a>
+</header>
+<main id="main"></main>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+
+(async () => {
+const KEY = 'robotaxi-world/models/v1';
+const LABELS = { cab: 'Cybercab-style', van: 'Robovan-style', semi: 'Semi', optimus: 'Optimus-style' };
+const readPicks = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+const writePicks = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode */ } };
+const names = await (await fetch('../assets/models/variants/index.json')).json();
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.setScissorTest(true);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const env = pmrem.fromEquirectangular(await new HDRLoader().loadAsync('../assets/hdri/studio_small_09_1k.hdr')).texture;
+
+const loader = new GLTFLoader();
+const main = document.getElementById('main');
+const cells = [];
+const picks = readPicks();
+
+for (const type of Object.keys(names)) {
+  main.insertAdjacentHTML('beforeend', `<h2>${LABELS[type] ?? type}</h2>`);
+  const row = document.createElement('div');
+  row.className = 'row';
+  main.append(row);
+  names[type].forEach((name, i) => {
+    const n = i + 1;
+    const el = document.createElement('div');
+    el.className = 'cell' + ((picks[type] ?? 1) === n ? ' is-picked' : '');
+    el.innerHTML = `<i>${n}</i><span>${name}</span><b>PICKED</b>`;
+    el.onclick = () => {
+      const p = readPicks();
+      p[type] = n;
+      writePicks(p);
+      row.querySelectorAll('.cell').forEach((c) => c.classList.remove('is-picked'));
+      el.classList.add('is-picked');
+    };
+    row.append(el);
+    const scene = new THREE.Scene();
+    scene.environment = env;
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(3, 6, 4);
+    scene.add(sun);
+    const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 200);
+    const pivot = new THREE.Group();
+    scene.add(pivot);
+    const cell = { el, scene, cam, pivot, spin: Math.random() * Math.PI * 2 };
+    cells.push(cell);
+    const file = n === 1 ? `../assets/models/${type}.glb` : `../assets/models/variants/${type}-${n}.glb`;
+    loader.loadAsync(file).then((g) => {
+      const obj = g.scene;
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const c = box.getCenter(new THREE.Vector3());
+      obj.position.sub(c);
+      pivot.add(obj);
+      // fit the whole model (tall robots included) inside the camera's field of view
+      const r = size.length() / 2;
+      const dist = (r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2))) * 1.05;
+      cam.position.copy(new THREE.Vector3(1, 0.42, 1).normalize().multiplyScalar(dist));
+      cam.lookAt(0, 0, 0);
+    });
+  });
+}
+
+function frame(t) {
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setScissor(0, 0, innerWidth, innerHeight);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  for (const c of cells) {
+    const r = c.el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) continue;
+    const y = innerHeight - r.bottom;
+    renderer.setViewport(r.left, y, r.width, r.height);
+    renderer.setScissor(r.left, y, r.width, r.height);
+    c.cam.aspect = r.width / r.height;
+    c.cam.updateProjectionMatrix();
+    c.pivot.rotation.y = c.spin + t * 0.00035;
+    renderer.render(c.scene, c.cam);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.galleryReady = true;
+})();
+</script>
+</body>
+</html>

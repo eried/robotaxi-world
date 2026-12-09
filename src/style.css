@@ -130,6 +130,10 @@ button { font: inherit; color: inherit; }
 .buy { min-width: 116px; min-height: var(--tap); border-radius: var(--r2); border: 0; cursor: pointer; background: linear-gradient(180deg, var(--gold-400), var(--gold-500)); color: var(--navy-900); font-weight: 800; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 0 var(--s3); transition: transform 0.2s var(--ease), filter 0.2s, background 0.3s; box-shadow: 0 8px 22px rgba(227, 162, 58, 0.3); position: relative; overflow: hidden; }
 .buy small { font-size: 11px; font-weight: 700; opacity: 0.7; letter-spacing: 0.08em; text-transform: uppercase; }
 .buy:active { transform: scale(0.95); }
+.buy__gain { font-style: normal; font-size: 12px; font-weight: 700; color: #0f5c55; margin-top: 2px; }
+.buy:disabled .buy__gain { color: var(--teal-300); opacity: 0.85; }
+.buy.is-useless { opacity: 0.55; }
+.buy.is-useless .buy__gain { color: var(--ink-300); }
 .buy:disabled { cursor: default; background: rgba(242, 189, 86, 0.1); color: rgba(255, 217, 138, 0.6); box-shadow: none; }
 .buy__fill { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold-400); border-radius: 2px; transition: width 0.3s linear; }
 .buy:not(:disabled) .buy__fill { display: none; }

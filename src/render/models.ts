@@ -1,3 +1,5 @@
+import { load } from '../core/storage';
+import { MODELS_KEY } from '../config';
 // Loads vehicle models from assets/models/<name>.glb and flattens them for instancing.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -7,6 +9,13 @@ export interface ModelPart { geometry: THREE.BufferGeometry; material: THREE.Mat
 export interface FlatModel { name: string; parts: ModelPart[]; length: number; height: number; scene: THREE.Object3D }
 
 const loader = new GLTFLoader();
+
+/** Resolves a vehicle to its chosen variant file: ?cab=3 in the URL wins, then the gallery choice. */
+export function variantFile(type: string): string {
+  let n = Number(new URLSearchParams(location.search).get(type));
+  if (!n) n = (load<Record<string, number>>(MODELS_KEY) ?? {})[type] ?? 1;
+  return n > 1 && n <= 6 ? `variants/${type}-${n}` : type;
+}
 
 export async function loadModel(name: string, base = './assets/models/'): Promise<FlatModel> {
   const gltf = await loader.loadAsync(`${base}${name}.glb`);

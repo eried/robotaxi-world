@@ -114,3 +114,40 @@ One Vitest run straight after Playwright failed to start ("Cannot read propertie
 The single low fps sample on the car profile did not repeat in the 5th percentile across two runs. Watch it.
 
 ![Vehicles](docs/screenshots/vehicles.png)
+
+**Scores** (fresh reviewer, screenshots only)
+
+| Area | Score | Evidence |
+|---|---|---|
+| First-minute clarity | 3 | The picker and goal pill are clear. Buy buttons are bare numbers, and the progress sliver is unexplained. |
+| Feel | 2 | Frames 03–09 look almost identical at default zoom, and 24 cabs change nothing you can read. |
+| Depth | 2 | Flat 300 skill prices at +3%, a passive codex with 12 identical "Undiscovered" cards, and "buy the cheapest" is optimal. |
+| Visual quality | 3 | The title and globe look good. Street view is still flat tiles; vans cross roads and the Semi is half a block long. |
+| Performance | 4 | 59 fps average, about 3 MB, no errors. One 25 fps minimum on the car profile. |
+| Tone | 3 | Crisp codex copy, but flat dashboard labels elsewhere. |
+
+**Note on the models:** the reviewer wanted "the Cybercab's sharp wedge". The sharp wedge is the Cybertruck; the Cybercab is a smooth teardrop coupe, so the shape stays.
+
+**Three biggest problems**
+1. You never see what you buy at the default zoom.
+2. Choices don't matter: flat skill prices, a passive codex, no gain shown on buttons, skills offered for traits you don't own.
+3. The phone layout smothers the game.
+
+**Smaller issues:** the Stats legend overlaps the chart label; the goal ETA jumps backwards after a purchase; the "launch a new city" hint names no city; the e2e `loadBytes` metric was wrong (it raced its own response bodies).
+
+**Fix this round:** see Round 4.
+
+## Round 4
+
+**Built**
+- **Choices that matter:** every buy and train button shows its cost in miles and its exact +mi/s gain. Trait skills you can't use yet say "no effect yet", are disabled, and tell you which city type to buy. Each undiscovered codex pair shows one of its two traits as a hint.
+- **See what you buy:** selecting a city flies to mid zoom (1.75) instead of staying in orbit.
+- **Model gallery** (user request): six looks per vehicle, chosen in `tools/models.html` (Menu → Vehicle looks). Variant 1 is the original. Picks are stored in localStorage (`?cab=3`-style URL overrides also work), and only the chosen files load.
+- **Test fix:** the e2e `loadBytes` now comes from resource timing, so it no longer races response bodies.
+
+**Tests:** 65/65 unit + economy; licences 27/27; e2e pass on both profiles, 0 errors, load 2.9 MB.
+
+| Profile | fps avg | 5th percentile | Min | Note |
+|---|---|---|---|---|
+| Car | 53 | 37 | 25 | Ran alongside the dev server and MCP browser |
+| Phone | 60 | 60 | 54 | |

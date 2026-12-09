@@ -148,41 +148,44 @@ function aeroWheel(r: number, w: number, cover: THREE.Material): THREE.Group {
 // ---------- Cybercab look-alike ----------
 // Low two-seat coupe, teardrop in plan (tail narrower than the nose), one dark canopy that runs
 // from a steep screen into a long fastback, full-width light bars, big aero-covered wheels.
-function makeCab(): THREE.Group {
+interface CabOpts {
+  half: number; roof: number; beltF: number; beltR: number; rearW: number; noseR: number; tailR: number;
+  n: number; canopyN: number; screenX: number; wheelR: number; twoTone: boolean; spine: boolean; lightW: number;
+}
+const CAB: CabOpts = { half: 2.0, roof: 1.28, beltF: 0.88, beltR: 0.97, rearW: 0.88, noseR: 0.45, tailR: 0.24, n: 3.4, canopyN: 2.4, screenX: 1.05, wheelR: 0.37, twoTone: false, spine: false, lightW: 0.12 };
+
+function makeCab(opts: Partial<CabOpts> = {}): THREE.Group {
+  const o = { ...CAB, ...opts };
   const root = new THREE.Group();
   root.name = 'cab';
-  const X0 = -2.0, X1 = 2.0;
-  const WF = 1.22, WR = -1.28, WRAD = 0.37;
-  const belt = (x: number) => lerp(0.97, 0.88, smooth(-1.9, 1.0, x)) - 0.16 * smooth(1.25, 2.0, x); // hood drops to the nose
+  const X0 = -o.half, X1 = o.half, k = o.half / 2; // k scales lengthwise features
+  const WF = 1.22 * k, WR = -1.28 * k, WRAD = o.wheelR;
+  const belt = (x: number) => lerp(o.beltR, o.beltF, smooth(X0 + 0.1, 1.0 * k, x)) - 0.16 * smooth(1.25 * k, X1, x);
   const body: SecFn = (x) => {
-    const e = endRound(x, X0, X1, 0.45, 0.24);
-    const w = lerp(0.88, 0.97, smooth(-2.0, -0.3, x)) - 0.05 * smooth(1.3, 2.0, x); // teardrop plan
-    const yb = 0.24 + 0.1 * smooth(1.6, 2.0, x) + 0.18 * smooth(-1.6, -2.0, x);
-    return { w: w * e, yb, yt: belt(x), n: 3.4 };
+    const e = endRound(x, X0, X1, o.noseR, o.tailR);
+    const w = lerp(o.rearW, 0.97, smooth(X0, -0.3 * k, x)) - 0.05 * smooth(1.3 * k, X1, x);
+    const yb = 0.24 + 0.1 * smooth(X1 - 0.4, X1, x) + 0.18 * smooth(X0 + 0.4, X0, x);
+    return { w: w * e, yb, yt: belt(x), n: o.n };
   };
   root.add(loft(X0, X1, body, -1, 1, M.gold, 72, 14));
-  // dark lower band along the sills and bumpers
-  root.add(loft(X0, X1, body, -1, -0.55, M.trim, 72, 4, 0.004));
+  root.add(loft(X0, X1, body, -1, o.twoTone ? 0.05 : -0.55, M.trim, 72, o.twoTone ? 8 : 4, 0.004));
 
-  // canopy: a dome on the beltline from the screen base (x=1.05) to the tail
-  const G0 = -1.97, G1 = 1.05;
-  const roof = (x: number) => (x > -0.05 ? lerp(1.28, belt(G1), smooth(-0.05, G1, x) ** 1.15) : lerp(belt(G0) + 0.05, 1.28, smooth(G0, -0.05, x) ** 0.7));
+  const G0 = X0 + 0.03, G1 = o.screenX * k;
+  const peak = -0.05 * k;
+  const roof = (x: number) => (x > peak ? lerp(o.roof, belt(G1), smooth(peak, G1, x) ** 1.15) : lerp(belt(G0) + 0.05, o.roof, smooth(G0, peak, x) ** 0.7));
   const canopy: SecFn = (x) => {
     const b = belt(x) - 0.012;
     const h = Math.max(0.004, roof(x) - b);
-    // the screen base curves back at its corners instead of ending in a straight lip
     const e = endRound(x, G0, G1, 0.55, 0.12);
-    // sit inside the body's real width just under the beltline (its section is already rounding in)
-    return { w: Math.max(0.01, zAt(body(x), b - 0.035) - 0.015) * e, yb: b - h, yt: b + h, n: 2.4 };
+    return { w: Math.max(0.01, zAt(body(x), b - 0.035) - 0.015) * e, yb: b - h, yt: b + h, n: o.canopyN };
   };
   root.add(loft(G0, G1, canopy, 0, 1, M.glass, 64, 10));
+  if (o.spine) root.add(loft(G0 + 0.4, G1 - 0.5, (x) => { const c = canopy(x); return { ...c, w: c.w * 0.3 }; }, 0.75, 1, M.gold, 48, 4, 0.006));
 
-  // full-width light bars across the nose and the tail, as slices of the hull surface
-  root.add(loft(1.62, X1, body, 0.5, 0.62, M.head, 40, 3, 0.006));
-  root.add(loft(X0, -1.78, body, 0.66, 0.84, M.tail, 40, 3, 0.006));
+  root.add(loft(X1 - 0.38, X1, body, 0.5, 0.5 + o.lightW, M.head, 40, 3, 0.006));
+  root.add(loft(X0, X0 + 0.22, body, 0.66, 0.84, M.tail, 40, 3, 0.006));
 
   for (const x of [WF, WR]) for (const sd of [-1, 1]) {
-    // dark arch behind the wheel, then the wheel set slightly proud of the flank
     const zs = zAt(body(x), WRAD + 0.15);
     const arch = new THREE.Mesh(new THREE.CircleGeometry(WRAD + 0.07, 32, 0, Math.PI), M.trim);
     arch.position.set(x, WRAD - 0.02, sd * (zs + 0.003));
@@ -198,24 +201,64 @@ function makeCab(): THREE.Group {
 // ---------- Robovan look-alike ----------
 // Long streamlined capsule with rounded ends, very low floor and hidden wheels, a dark glass band
 // wrapping all the way round the upper body, and light lines wrapping round below it.
-function makeVan(): THREE.Group {
+interface VanOpts { half: number; height: number; w: number; n: number; endR: number; slope: number; glass: [number, number]; twoTone: boolean }
+const VAN: VanOpts = { half: 3.7, height: 2.0, w: 1.12, n: 4.5, endR: 0.9, slope: 0, glass: [0.18, 0.8], twoTone: false };
+
+function makeVan(opts: Partial<VanOpts> = {}): THREE.Group {
+  const o = { ...VAN, ...opts };
   const root = new THREE.Group();
   root.name = 'van';
-  const X0 = -3.7, X1 = 3.7;
+  const X0 = -o.half, X1 = o.half;
   const body: SecFn = (x) => {
-    const e = endRound(x, X0, X1, 0.9, 0.9); // capsule ends in plan; bands stay level all the way round
-    return { w: 1.12 * e, yb: 0.13, yt: 2.0, n: 4.5 };
+    const e = endRound(x, X0, X1, o.endR, o.endR);
+    // optional streamliner ends: the roof sweeps down towards both tips
+    const drop = o.slope * (1 - endRound(x, X0, X1, 1.6, 1.6));
+    return { w: o.w * e, yb: 0.13, yt: o.height - drop, n: o.n };
   };
   root.add(loft(X0, X1, body, -1, 1, M.gold, 80, 14));
-  root.add(loft(X0, X1, body, -1, -0.78, M.trim, 80, 4, 0.004)); // skirt
-  root.add(loft(X0, X1, body, 0.18, 0.8, M.glass, 80, 10, 0.004)); // wraparound glass band
-  root.add(loft(X0, X1, body, 0.08, 0.13, M.head, 80, 2, 0.006)); // light line under the glass
-  root.add(loft(X0, X1, body, -0.6, -0.56, M.teal, 80, 2, 0.006)); // low accent line
-  for (const x of [2.55, -2.55]) for (const sd of [-1, 1]) {
+  root.add(loft(X0, X1, body, -1, o.twoTone ? -0.1 : -0.78, M.trim, 80, o.twoTone ? 8 : 4, 0.004));
+  root.add(loft(X0, X1, body, o.glass[0], o.glass[1], M.glass, 80, 10, 0.004));
+  root.add(loft(X0, X1, body, o.glass[0] - 0.1, o.glass[0] - 0.05, M.head, 80, 2, 0.006));
+  root.add(loft(X0, X1, body, -0.6, -0.56, M.teal, 80, 2, 0.006));
+  const wx = o.half - 1.15;
+  for (const x of [wx, -wx]) for (const sd of [-1, 1]) {
     const w = aeroWheel(0.28, 0.2, M.trim);
-    w.position.set(x, 0.28, sd * 0.84);
+    w.position.set(x, 0.28, sd * (o.w - 0.28));
     root.add(w);
   }
+  return root;
+}
+
+// ---------- Lofted electric semi (variant family) ----------
+interface SemiOpts { nose: number; n: number; trailer: 'silver' | 'gold' | 'dark'; trailerLen: number; screen: number }
+const SEMI: SemiOpts = { nose: 0.9, n: 4, trailer: 'silver', trailerLen: 9.4, screen: 0.55 };
+
+function makeSemiLoft(opts: Partial<SemiOpts> = {}): THREE.Group {
+  const o = { ...SEMI, ...opts };
+  const root = new THREE.Group();
+  root.name = 'semi';
+  // tractor: tall rounded cab with a sloped screen, centred over the front axle
+  const C0 = 1.9, C1 = 5.1;
+  const cab: SecFn = (x) => {
+    const e = endRound(x, C0, C1, o.nose, 0.15);
+    const top = lerp(3.3, 2.0, smooth(C1 - 1.9, C1, x) ** o.screen);
+    return { w: 1.25 * e, yb: 0.6, yt: top, n: o.n };
+  };
+  root.add(loft(C0, C1, cab, -1, 1, M.gold, 60, 14));
+  root.add(loft(C0 + 1.3, C1, cab, 0.28, 0.9, M.glass, 40, 8, 0.006)); // wraparound screen
+  root.add(loft(C1 - 0.3, C1, cab, -0.55, -0.45, M.head, 20, 2, 0.008));
+  root.add(loft(C0, C1, cab, -1, -0.7, M.trim, 60, 4, 0.004));
+  // trailer: a soft-edged box
+  const T1 = 1.75, T0 = T1 - o.trailerLen;
+  const trailer: SecFn = (x) => ({ w: 1.28 * endRound(x, T0, T1, 0.25, 0.25), yb: 0.85, yt: 3.55, n: 8 });
+  const tmat = o.trailer === 'gold' ? M.gold : o.trailer === 'dark' ? M.gunmetal : M.silver;
+  root.add(loft(T0, T1, trailer, -1, 1, tmat, 40, 14));
+  root.add(loft(T0, T1, trailer, -0.62, -0.5, o.trailer === 'gold' ? M.trim : M.gold, 40, 2, 0.006));
+  root.add(loft(T0, T1, trailer, 0.9, 0.94, M.teal, 40, 2, 0.006));
+  root.add(loft(T0, T0 + 0.12, trailer, -0.5, -0.35, M.tail, 8, 2, 0.008));
+  root.add(box(o.trailerLen + 1.5, 0.35, 1.2, M.trim, (T0 + C1) / 2 - 0.5, 0.7));
+  addWheels(root, [4.1, 2.75], 1.08, 0.52, 0.36);
+  addWheels(root, [T0 + 1.9, T0 + 0.8], 1.08, 0.52, 0.36);
   return root;
 }
 
@@ -253,7 +296,11 @@ function makeSemi(): THREE.Group {
 }
 
 // ---------- Generic humanoid service robot (original design) ----------
-function makeOptimus(): THREE.Group {
+interface BotOpts { body: THREE.Material; joint: THREE.Material; accent: THREE.Material; slim: number; bulk: number; tall: number }
+const BOT: BotOpts = { body: M.white, joint: M.trim, accent: M.teal, slim: 1, bulk: 1, tall: 1 };
+
+function makeOptimus(opts: Partial<BotOpts> = {}): THREE.Group {
+  const o = { ...BOT, ...opts };
   const root = new THREE.Group();
   root.name = 'optimus';
   const cap = (r: number, len: number, mat: THREE.Material, x: number, y: number, z: number, rz = 0, rx = 0) => {
@@ -264,31 +311,32 @@ function makeOptimus(): THREE.Group {
     return m;
   };
   // head with visor
-  const head = cap(0.12, 0.08, M.white, 0, 1.62, 0);
+  const head = cap(0.12, 0.08, o.body, 0, 1.62, 0);
   head.scale.set(1.0, 1.0, 0.95);
   const visor = new THREE.Mesh(new THREE.SphereGeometry(0.115, 24, 16, -Math.PI / 2.2, Math.PI / 1.1, Math.PI * 0.32, Math.PI * 0.3), M.glass);
   visor.position.set(0.012, 1.63, 0);
   root.add(visor);
-  root.add(box(0.012, 0.015, 0.14, M.teal, 0.125, 1.6));
-  cap(0.05, 0.08, M.trim, 0, 1.47, 0); // neck
+  root.add(box(0.012, 0.015, 0.14, o.accent, 0.125, 1.6));
+  cap(0.05, 0.08, o.joint, 0, 1.47, 0); // neck
   // torso
-  const torso = cap(0.19, 0.28, M.white, 0, 1.18, 0);
-  torso.scale.set(0.75, 1.0, 1.25);
-  root.add(box(0.02, 0.22, 0.03, M.teal, 0.15, 1.2));
-  const pelvis = cap(0.15, 0.06, M.trim, 0, 0.9, 0);
+  const torso = cap(0.19, 0.28, o.body, 0, 1.18, 0);
+  torso.scale.set(0.75 * o.bulk, 1.0, 1.25 * o.bulk);
+  root.add(box(0.02, 0.22, 0.03, o.accent, 0.15, 1.2));
+  const pelvis = cap(0.15, 0.06, o.joint, 0, 0.9, 0);
   pelvis.scale.set(0.8, 1, 1.15);
   // arms
   for (const s of [-1, 1]) {
-    cap(0.075, 0.03, M.trim, 0, 1.36, s * 0.27); // shoulder
-    cap(0.058, 0.22, M.white, 0, 1.18, s * 0.3);
-    cap(0.05, 0.2, M.white, 0.04, 0.9, s * 0.31, 0.15);
-    cap(0.045, 0.04, M.trim, 0.07, 0.72, s * 0.31); // hand
+    cap(0.075, 0.03, o.joint, 0, 1.36, s * 0.27); // shoulder
+    cap(0.058 * o.slim, 0.22, o.body, 0, 1.18, s * 0.3 * o.bulk);
+    cap(0.05 * o.slim, 0.2, o.body, 0.04, 0.9, s * 0.31 * o.bulk, 0.15);
+    cap(0.045, 0.04, o.joint, 0.07, 0.72, s * 0.31); // hand
     // legs
-    cap(0.085, 0.3, M.white, 0, 0.62, s * 0.11);
-    cap(0.07, 0.3, M.white, 0, 0.26, s * 0.11);
-    const foot = box(0.24, 0.06, 0.1, M.trim, 0.05, 0.03, s * 0.11);
+    cap(0.085 * o.slim, 0.3, o.body, 0, 0.62, s * 0.11);
+    cap(0.07 * o.slim, 0.3, o.body, 0, 0.26, s * 0.11);
+    const foot = box(0.24, 0.06, 0.1, o.joint, 0.05, 0.03, s * 0.11);
     root.add(foot);
   }
+  root.scale.setScalar(o.tall);
   return root;
 }
 
@@ -301,8 +349,58 @@ async function exportGlb(obj: THREE.Object3D, file: string) {
   console.log(file, (buf.byteLength / 1024).toFixed(1) + ' KB');
 }
 
-mkdirSync('assets/models', { recursive: true });
-await exportGlb(makeCab(), 'assets/models/cab.glb');
-await exportGlb(makeVan(), 'assets/models/van.glb');
-await exportGlb(makeSemi(), 'assets/models/semi.glb');
-await exportGlb(makeOptimus(), 'assets/models/optimus.glb');
+/** Low-poly look: split shared vertices so every triangle is lit flat. */
+function faceted(g: THREE.Group): THREE.Group {
+  g.traverse((m) => {
+    const mesh = m as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+    geo.computeVertexNormals();
+    mesh.geometry = geo;
+  });
+  return g;
+}
+
+// Variant 1 of each vehicle is the default file (assets/models/<type>.glb); 2–6 live in variants/.
+export const VARIANTS: Record<string, { name: string; make: () => THREE.Group }[]> = {
+  cab: [
+    { name: 'Original', make: () => makeCab() },
+    { name: 'Low & long', make: () => makeCab({ half: 2.15, roof: 1.18, rearW: 0.84, noseR: 0.6, wheelR: 0.38 }) },
+    { name: 'Crisp', make: () => makeCab({ n: 6, canopyN: 3.6, noseR: 0.3, tailR: 0.16, lightW: 0.16 }) },
+    { name: 'Two-tone', make: () => makeCab({ twoTone: true, spine: true }) },
+    { name: 'Bubble', make: () => makeCab({ half: 1.85, roof: 1.42, screenX: 1.25, n: 2.8, canopyN: 2.0, wheelR: 0.4 }) },
+    { name: 'Faceted', make: () => faceted(makeCab({ n: 3 })) },
+  ],
+  van: [
+    { name: 'Original', make: () => makeVan() },
+    { name: 'Streamliner', make: () => makeVan({ half: 3.9, slope: 0.55, endR: 1.3 }) },
+    { name: 'Panorama', make: () => makeVan({ glass: [0.0, 0.92] }) },
+    { name: 'Two-tone', make: () => makeVan({ twoTone: true }) },
+    { name: 'Pill', make: () => makeVan({ half: 3.1, height: 2.15, endR: 1.4, n: 3.4 }) },
+    { name: 'Faceted', make: () => faceted(makeVan({ n: 4 })) },
+  ],
+  semi: [
+    { name: 'Original', make: () => makeSemi() },
+    { name: 'Aero', make: () => makeSemiLoft() },
+    { name: 'Gold trailer', make: () => makeSemiLoft({ trailer: 'gold' }) },
+    { name: 'Wedge', make: () => makeSemiLoft({ nose: 0.4, n: 6, screen: 0.35, trailer: 'dark' }) },
+    { name: 'Short haul', make: () => makeSemiLoft({ trailerLen: 6.6, nose: 1.2 }) },
+    { name: 'Faceted', make: () => faceted(makeSemiLoft()) },
+  ],
+  optimus: [
+    { name: 'Original', make: () => makeOptimus() },
+    { name: 'Slim', make: () => makeOptimus({ slim: 0.8, tall: 1.08 }) },
+    { name: 'Midnight', make: () => makeOptimus({ body: M.gunmetal, joint: M.white }) },
+    { name: 'Gold trim', make: () => makeOptimus({ joint: M.gold, accent: M.head }) },
+    { name: 'Heavy', make: () => makeOptimus({ bulk: 1.25, slim: 1.2 }) },
+    { name: 'Faceted', make: () => faceted(makeOptimus()) },
+  ],
+};
+
+mkdirSync('assets/models/variants', { recursive: true });
+for (const [type, list] of Object.entries(VARIANTS)) {
+  for (let i = 0; i < list.length; i++) {
+    await exportGlb(list[i].make(), i === 0 ? `assets/models/${type}.glb` : `assets/models/variants/${type}-${i + 1}.glb`);
+  }
+}
+writeFileSync('assets/models/variants/index.json', JSON.stringify(Object.fromEntries(Object.entries(VARIANTS).map(([t, l]) => [t, l.map((v) => v.name)])), null, 2) + '\n');

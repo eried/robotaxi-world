@@ -1,7 +1,7 @@
 // Game controller: connects pure rules, the 3D scene, UI panels, audio and input.
 import {
   BALANCE, buy, canAfford, canRestart, cityCost, cityIncome, completedContinents, completedCorridors,
-  fleetTotals, learnedLevel, newGame, ownedCityIds, purchaseCost, restart, skillCost, skillLevel,
+  fleetTotals, incomeGain, learnedLevel, newGame, ownedCityIds, purchaseCost, restart, skillCost, skillLevel,
   tick, totalIncome, totalSkillLevels, vehicleCost, xpForLevel, type GameState, type Purchase,
 } from './game/rules';
 import {
@@ -239,7 +239,7 @@ export class App {
     if (i >= 0) {
       const c = CITIES[i];
       this.audio.cityChime(i);
-      if (fly) this.scene.camera.flyTo(c.lat, c.lon, Math.min(this.scene.camera.dist, 2.4), 1.4);
+      if (fly) this.scene.camera.flyTo(c.lat, c.lon, Math.min(this.scene.camera.dist, 1.75), 1.4);
       this.openTab('city');
     }
   }
@@ -291,16 +291,24 @@ export class App {
 
   private buyButton(p: Purchase, label?: string): HTMLButtonElement {
     const fill = h('i', { class: 'buy__fill' });
-    const costEl = h('span');
-    const btn = h('button', { class: 'buy focusable', onclick: () => this.purchase(p, btn) }, label ? h('small', null, label) : null, costEl, fill) as HTMLButtonElement;
+    const costEl = h('span', { class: 'buy__cost' });
+    const gainEl = h('em', { class: 'buy__gain' });
+    const btn = h('button', { class: 'buy focusable', onclick: () => this.purchase(p, btn) }, label ? h('small', null, label) : null, costEl, gainEl, fill) as HTMLButtonElement;
+    let tick = 0;
+    let gain = 0;
     this.updaters.push(() => {
       const s = this.state!;
       const cost = purchaseCost(s, p);
-      costEl.textContent = fmt(cost);
-      const ok = canAfford(s, p);
+      costEl.textContent = `${fmt(cost)} mi`;
+      // the gain needs a full income recompute for cities and skills; refresh it about once a second
+      if (tick++ % 5 === 0) gain = incomeGain(s, p);
+      const useless = p.kind === 'skill' && gain <= 0;
+      gainEl.textContent = useless ? 'no effect yet' : `+${fmt(gain)}/s`;
+      const ok = canAfford(s, p) && !useless;
       btn.disabled = !ok;
+      btn.classList.toggle('is-useless', useless);
       fill.style.width = `${Math.min(100, (s.miles / cost) * 100)}%`;
-      btn.title = ok ? 'Buy' : `Ready in ${fmtTime((cost - s.miles) / Math.max(1e-9, totalIncome(s)))}`;
+      btn.title = useless ? 'Own a city where this skill applies first' : ok ? 'Buy' : `Ready in ${fmtTime((cost - s.miles) / Math.max(1e-9, totalIncome(s)))}`;
     });
     return btn;
   }
@@ -412,7 +420,9 @@ export class App {
         const learned = learnedLevel(s.skillXp[k]);
         const a = xpForLevel(learned), b = xpForLevel(learned + 1);
         bar.style.width = `${Math.min(100, ((s.skillXp[k] - a) / (b - a)) * 100)}%`;
-        desc.textContent = `${SKILL_INFO[k].blurb} ${effectText(k, L)}`;
+        const t = k as Trait;
+        const idle = TRAIT_INFO[t] && !ownedCityIds(s).some((id) => CITY_BY_ID[id].traits.includes(t));
+        desc.textContent = idle ? `${SKILL_INFO[k].blurb} Own a ${TRAIT_INFO[t].icon} ${TRAIT_INFO[t].label.toLowerCase()} city to put it to work.` : `${SKILL_INFO[k].blurb} ${effectText(k, L)}`;
       });
       body.append(h('div', { class: 'row' },
         h('div', { class: 'row__main' }, h('div', { class: 'row__name' }, SKILL_INFO[k].label, lvl), desc, h('div', { class: 'bar' }, bar)),
@@ -469,9 +479,9 @@ export class App {
     for (const e of CODEX) {
       const found = s.codex.includes(e.id);
       grid.append(h('div', { class: `codex__card ${found ? 'is-found' : ''}` },
-        h('div', { class: 'codex__pair' }, found ? `${TRAIT_INFO[e.traits[0]].icon} + ${TRAIT_INFO[e.traits[1]].icon}` : '? + ?'),
+        h('div', { class: 'codex__pair' }, found ? `${TRAIT_INFO[e.traits[0]].icon} + ${TRAIT_INFO[e.traits[1]].icon}` : `${TRAIT_INFO[e.traits[0]].icon} + ?`),
         h('div', { class: 'codex__name' }, found ? e.name : 'Undiscovered'),
-        h('div', { class: 'codex__text' }, found ? e.text : 'Somewhere, two conditions meet.')));
+        h('div', { class: 'codex__text' }, found ? e.text : `A ${TRAIT_INFO[e.traits[0]].label.toLowerCase()} city with a second trait.`)));
     }
     body.append(grid);
   }
@@ -497,6 +507,9 @@ export class App {
         h('p', null, 'Touch or mouse: drag to spin, pinch or scroll to zoom, tap a city to open it.'),
         h('p', null, 'Keyboard: arrows jump between cities, Enter selects, Esc goes back, 1–4 buy vehicles, Q/E switch tabs, M mutes.'),
         h('p', null, 'Gamepad: left stick snaps between cities, A selects, B goes back, LB/RB switch tabs, D-pad moves through buttons.')),
+      h('div', { class: 'section-label' }, 'Vehicle looks'),
+      h('div', { class: 'credits' }, h('p', null, 'Six looks for every vehicle. Pick yours in the gallery; the game reloads with them.')),
+      h('a', { class: 'btn btn--small focusable', href: './tools/models.html' }, 'Open model gallery'),
       h('div', { class: 'section-label' }, 'Credits'),
       renderCredits(),
       h('div', { class: 'section-label' }, 'Save'),

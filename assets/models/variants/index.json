@@ -1,0 +1,34 @@
+{
+  "cab": [
+    "Original",
+    "Low & long",
+    "Crisp",
+    "Two-tone",
+    "Bubble",
+    "Faceted"
+  ],
+  "van": [
+    "Original",
+    "Streamliner",
+    "Panorama",
+    "Two-tone",
+    "Pill",
+    "Faceted"
+  ],
+  "semi": [
+    "Original",
+    "Aero",
+    "Gold trailer",
+    "Wedge",
+    "Short haul",
+    "Faceted"
+  ],
+  "optimus": [
+    "Original",
+    "Slim",
+    "Midnight",
+    "Gold trim",
+    "Heavy",
+    "Faceted"
+  ]
+}

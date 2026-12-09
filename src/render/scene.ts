@@ -15,7 +15,7 @@ import { Sparks } from './particles';
 import { CityGround, cityFrame } from './ground';
 import { FleetSwarm } from './swarm';
 import { GlobeCamera } from './camera';
-import { loadModel, type FlatModel } from './models';
+import { variantFile, loadModel, type FlatModel } from './models';
 import { CITIES, VEHICLES, type VehicleType } from '../game/world';
 import type { Fleet } from '../game/rules';
 
@@ -75,7 +75,7 @@ export async function createScene(
 
   progress(0.6, 'Building the fleet…');
   const models = Object.fromEntries(
-    await Promise.all(VEHICLES.map(async (v) => [v, await loadModel(v)] as const)),
+    await Promise.all(VEHICLES.map(async (v) => [v, await loadModel(variantFile(v))] as const)),
   ) as Record<VehicleType, FlatModel>;
 
   progress(0.8, 'Spinning up the globe…');

@@ -19,6 +19,9 @@ function copyAssets(): Plugin {
 export default defineConfig({
   base: './',
   publicDir: false,
-  build: { outDir: 'dist', assetsDir: 'js', target: 'es2020', chunkSizeWarningLimit: 900 },
+  build: {
+    outDir: 'dist', assetsDir: 'js', target: 'es2020', chunkSizeWarningLimit: 900,
+    rollupOptions: { input: { main: resolve(__dirname, 'index.html'), models: resolve(__dirname, 'tools/models.html') } },
+  },
   plugins: [copyAssets()],
 });

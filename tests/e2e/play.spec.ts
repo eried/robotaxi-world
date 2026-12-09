@@ -26,7 +26,11 @@ test('play three minutes', async ({ page }, info) => {
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __rwReady?: number }).__rwReady, null, { timeout: 60000 });
   const readyMs = Date.now() - t0;
-  bytesAtReady = bytes;
+  // bytes fetched before the game was ready, from resource timing (response bodies may still be in flight)
+  bytesAtReady = await page.evaluate(() => {
+    const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')] as PerformanceResourceTiming[];
+    return entries.reduce((n, e) => n + (e.encodedBodySize || e.transferSize || 0), 0);
+  });
   // wait for the loader to fade and the title animation to settle before capturing the title
   await page.locator('.screen.title:not(.is-hidden)').waitFor();
   await page.locator('#loading.is-hidden').waitFor({ state: 'attached' });
