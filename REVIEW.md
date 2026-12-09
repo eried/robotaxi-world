@@ -243,6 +243,14 @@ Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 
 - **UI:** square corners everywhere, solid panels instead of frosted glass, a flat gold title with no glow, flat buttons and bars, monospace labels instead of wide-tracked caps, and no staggered fade-ins.
 - **Copy** rewritten to read like the author's own READMEs: shorter, more direct, dry humour. The sparkles and three-part slogans are gone, and there are no em dashes anywhere.
 - **Guard:** `tests/unit/style.test.ts` fails on em dashes, `border-radius`, `backdrop-filter` or sparkle glyphs.
-- **Tooling:** the old "config" Vitest error was a stale `node_modules/.vite/vitest` cache. Delete that folder if it comes back.
+- **Tooling:** the "config" Vitest error is still an intermittent startup flake (clearing the cache did not stop it). Rerun.
 
 **Tests:** 69/69 unit; e2e pass, 0 errors. Car 60 avg / 60 p5, phone 60 / 57.
+
+## Round 10: diorama lens
+
+**Built** (user request: faint grey settlement, a diorama look with deep lens blur)
+- **Tilt-shift lens** (`src/render/tiltshift.ts`): two separable gaussian passes after bloom. A thin sharp band runs through the focused city, the blur ramps up above and below it, and the far side blurs sooner, like a tilted lens. It is off from orbit and at full strength at diorama distance.
+- **Grey settlement is faint now:** half see-through, lower, low contrast, and it sinks into the ground at the edge of the generated patch so there is no rim.
+
+**Tests:** 69/69 unit; e2e pass, 0 errors. Car 60 avg / 60 p5 / 50 min, phone 60 / 60 / 48.

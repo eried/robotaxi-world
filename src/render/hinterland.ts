@@ -77,7 +77,8 @@ export class Hinterland {
   constructor(isLand: LandLookup, private capacity: number) {
     this.isLand = isLand;
     const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x5c6170, roughness: 0.92, metalness: 0, envMapIntensity: 0.35 });
+    // faint on purpose: low-contrast and half see-through, they hint at a landscape without competing with your cities
+    const mat = new THREE.MeshStandardMaterial({ color: 0x8a8f86, roughness: 1, metalness: 0, envMapIntensity: 0.2, transparent: true, opacity: 0.42 });
     this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
@@ -152,7 +153,9 @@ export class Hinterland {
         // houses in the countryside, bigger blocks towards a city
         const size = 0.18 + d * 0.32;
         const w = G * size * (0.8 + hash(i, j, 4) * 0.5), dep = G * size * (0.8 + hash(i, j, 5) * 0.5);
-        const h = G * (0.04 + hash(i, j, 6) * 0.1) * (1 + d * 2.2) * rise;
+        // low, and sinking into the ground towards the edge of the generated patch so it has no visible rim
+        const edge = 1 - THREE.MathUtils.smoothstep(cell.angleTo(focus), radius * 0.55, radius);
+        const h = G * (0.03 + hash(i, j, 6) * 0.06) * (1 + d * 1.6) * rise * edge;
         const east = new THREE.Vector3(0, 1, 0).cross(cell).normalize();
         const north = new THREE.Vector3().crossVectors(cell, east);
         this.m.makeBasis(east, north, cell);

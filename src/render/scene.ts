@@ -14,6 +14,7 @@ import { FleetView } from './fleet';
 import { Sparks } from './particles';
 import { CityGround, cityFrame } from './ground';
 import { Hinterland, landLookup } from './hinterland';
+import { TiltShift } from './tiltshift';
 import { FleetSwarm } from './swarm';
 import { GlobeCamera } from './camera';
 import { variantFile, loadModel, type FlatModel } from './models';
@@ -106,6 +107,7 @@ export async function createScene(
   let composer: EffectComposer;
   let bloom: UnrealBloomPass;
   let fxaa: FXAAPass | null = null;
+  const lens = new TiltShift();
   function buildComposer(qq: Quality) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const rt = new THREE.WebGLRenderTarget(w * qq.pixelRatio, h * qq.pixelRatio, { type: THREE.HalfFloatType, samples: qq.msaa });
@@ -114,6 +116,9 @@ export async function createScene(
     composer.addPass(new RenderPass(scene, cam.camera));
     bloom = new UnrealBloomPass(new THREE.Vector2(w * qq.bloomScale, h * qq.bloomScale), 0.7, 0.45, 0.9);
     composer.addPass(bloom);
+    composer.addPass(lens.h);
+    composer.addPass(lens.v);
+    lens.setSize(w * qq.pixelRatio, h * qq.pixelRatio);
     composer.addPass(new OutputPass());
     fxaa = qq.msaa === 0 ? new FXAAPass() : null;
     if (fxaa) composer.addPass(fxaa);
@@ -205,12 +210,14 @@ export async function createScene(
       // sparks are sized for orbit; scale them down near the ground
       sparks.setScale(THREE.MathUtils.clamp((cam.dist - 1) * 2.5, 0.05, 1));
       sparks.update(dt);
+      lens.update(cam.camera, cam.focus, cam.dist, canvas.clientHeight * quality.pixelRatio);
       composer.render(dt);
     },
     resize() {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       renderer.setSize(w, h, false);
       composer.setSize(w, h);
+      lens.setSize(w * quality.pixelRatio, h * quality.pixelRatio);
       bloom.resolution.set(w * quality.bloomScale, h * quality.bloomScale);
       cam.camera.aspect = w / Math.max(1, h);
       // narrow portrait screens need a wider field of view to fit the globe
