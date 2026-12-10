@@ -12,8 +12,9 @@ Releases are manual and gated. Nothing goes to itch.io on a push or merge.
 ### On itch.io
 1. Go to *Dashboard → Create new project*.
 2. Set **Kind of project** to **HTML**, and set the title and URL (for example `robotaxi-world`).
-3. Save it as a **Draft** for now.
-4. Go to *Account settings → API keys* and generate a key. This is `BUTLER_API_KEY`. Keep it secret and never commit it.
+3. Set **Pricing** to **No payments** (the game is free).
+4. Save it as a **Draft** for now.
+5. Go to *Account settings → API keys* and generate a key. This is `BUTLER_API_KEY`. Keep it secret and never commit it. Set it from a terminal with `gh secret set BUTLER_API_KEY` and paste it at the prompt, so it never lands in a file or a chat.
 
 ### On GitHub (repository → Settings)
 1. Under *Secrets and variables → Actions → Secrets*, add `BUTLER_API_KEY`.
@@ -49,23 +50,12 @@ By you:
 - [ ] Bump `version` in package.json
 - [ ] Re-read the page text and the disclaimer
 
-## Page copy (draft)
+## Page copy
 
-**Title:** Robotaxi World
+To be written when the summer Oslo tower-defense version is done. The first public release is that version, not the idle game. Free, no payments.
 
-**Short description:** Grow a gold robotaxi fleet from one two-seat cab to every city on Earth.
-
-**Description:**
-> Start with one gold two-seat robotaxi in a city of your choice. Every ride pays miles. Spend them on cabs, people movers, freight semis and helper robots, launch new cities, and train your fleet's skills in snow, hills, nightlife and more.
->
-> Forty cities, six city traits, eight skills, trade corridors, continents to complete and a codex of hidden pairings. One finger is enough: no timers, no fail state, and nothing decays.
->
-> Plays in the browser on desktop, phone and in-car screens. Touch, mouse, keyboard and gamepad.
->
-> *Fan-made concept. Not affiliated with Tesla.* No Tesla logos or official models are used; every model is an original design made for this game.
-
-**Genre:** Simulation / Strategy. **Tags:** incremental, idle, strategy, 3d, globe, cars, one-button.
+**Genre:** Strategy. **Tags:** tower-defense, strategy, 3d, globe, cars, touch.
 
 ## Names
 
-The game uses the names *Cybercab*, *Robovan*, *Optimus* and *Semi* on purpose. It is a light-hearted satirical fan game. Keep the disclaimer on the page and in the game ("Fan-made concept. Not affiliated with Tesla."), and keep Tesla logos and official models out.
+The game uses the names *Cybercab*, *Robovan*, *Optimus* and *Semi* on purpose. It is a light-hearted fan-made game. Keep the disclaimer on the page and in the game ("Fan-made concept. Not affiliated with Tesla."), and keep Tesla logos and official models out.

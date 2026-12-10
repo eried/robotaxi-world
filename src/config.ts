@@ -1,5 +1,5 @@
-// Public project settings. Replace YOUR_HANDLE with your X handle before publishing.
-export const AUTHOR_HANDLE = 'YOUR_HANDLE';
+// Public project settings: author handle shown in the credits.
+export const AUTHOR_HANDLE = 'eried';
 export const AUTHOR_URL = `https://x.com/${AUTHOR_HANDLE}`;
 export const AI_MODEL = 'Claude Opus 5.5 (Anthropic)';
 export const LIBRARIES = ['three.js', 'Vite', 'TypeScript', 'topojson-client', 'world-atlas (Natural Earth data)'];
