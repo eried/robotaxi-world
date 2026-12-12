@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { clampSteps, pickAt, riderSpot } from '../../src/city/pick';
-import { recordResult } from '../../src/game/progress';
+import { recordResult, loadProgress, PROGRESS_KEY } from '../../src/game/progress';
 import { ctx, fresh, quiet, addRider, roadAt } from './td-helpers';
 
 describe('city controller helpers', () => {
@@ -26,5 +26,20 @@ describe('city controller helpers', () => {
     let p = recordResult({ levels: {} }, 'osl:base', 2, 3000);
     p = recordResult(p, 'osl:base', 1, 5000);
     expect(p.levels['osl:base']).toEqual({ stars: 2, bestFares: 5000 });
+  });
+
+  it('loadProgress drops corrupt saves instead of crashing', () => {
+    const store: Record<string, string> = {};
+    const localStorage = {
+      getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; }, removeItem: (k: string) => { delete store[k]; },
+    };
+    (globalThis as { window?: unknown }).window ??= { localStorage };
+    store[PROGRESS_KEY] = JSON.stringify({ levels: null });
+    expect(loadProgress()).toEqual({ levels: {} });
+    store[PROGRESS_KEY] = JSON.stringify({ levels: { 'osl:base': { stars: 9, bestFares: 500 }, bad: { stars: 'x' } } });
+    const p = loadProgress();
+    expect(p.levels['osl:base']).toEqual({ stars: 3, bestFares: 500 });
+    expect(p.levels.bad).toBeUndefined();
+    expect(() => recordResult(p, 'osl:base', 1, 10)).not.toThrow();
   });
 });

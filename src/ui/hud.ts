@@ -134,7 +134,9 @@ export class Hud {
 
   closeOverlay() { this.overlay?.remove(); this.overlay = null; }
 
-  showPause(a: { resume(): void; restart(): void; quit(): void; muted: boolean; toggleMute(): boolean }) {
+  showPause(a: {
+    resume(): void; restart(): void; quit(): void; muted: boolean; toggleMute(): boolean }) {
+    this.ffBtn.classList.remove('is-on');
     const credits = h('div', { class: 'cscreen__credits', hidden: true }, renderCredits());
     const mute = h('button', { class: 'btn focusable', onclick: () => { mute.textContent = a.toggleMute() ? 'Sound: off' : 'Sound: on'; } }, a.muted ? 'Sound: off' : 'Sound: on');
     this.showOverlay('cscreen--pause',

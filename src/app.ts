@@ -169,6 +169,8 @@ export class App {
       }
       if (this.mode === 'city' && this.city) {
         if (k === 'Tab') return; // native focus moves through HUD buttons
+        // held keys repeat only for cursor movement, never for buying, starting or pausing
+        if (e.repeat && !k.startsWith('Arrow')) { if (k === ' ' || k === 'b' || k === 'B') e.preventDefault(); return; }
         if (this.city.key(k)) e.preventDefault();
       }
     });

@@ -270,3 +270,39 @@ Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 
 |---|---|---|---|
 | Car | 59 | 44 | 31 |
 | Phone | 60 | 59 | 48 |
+
+## Round 12: Oslo tower defense
+
+**Built** (user request: replace the idle game with something you actually play)
+- **The match** (`src/game/td/`) is pure and seeded:
+  - you build chargers on pads, and a cab only sees riders within 3 blocks of one
+  - riders arrive in 5 waves
+  - Old Yellow and Kerbside steal whoever waits too long
+  - trust is your life bar
+- **Oslo board:** 12x16 tiles with Oslo S, Aker Brygge and Frognerparken. It is drawn on the globe with a fixed diorama camera that fits around the HUD.
+- **HUD:** top bar, bottom dock, fleet and rival rails on wide screens, pad sheet, pause, and a result screen with stars.
+- **Removed:** the idle economy, skills, codex, corridors, charts, fleet swarm and the old balance keys.
+
+**Bot bands** (`npm run sim`, 5 seeds):
+
+| Bot | Result | Fares |
+|---|---|---|
+| Idle | loses in wave 3 | |
+| Random | loses in wave 3 or 4 | 1.8k to 3.8k |
+| Greedy | wins every seed, trust 14 to 19 | 5.4k to 6.1k |
+
+**Fresh reviewer** (code review of 5d3a410..HEAD). Fixed:
+- Held keys repeated in the city, so holding B bought cabs until the cash ran out and holding Esc flickered the pause. Now only the arrow keys repeat.
+- Space and B acted while a button had focus or the pad sheet was open, which started the wave by accident. Now they are ignored then.
+- A corrupt save (`levels: null`, stars above 3) left the board frozen with no result screen and broke the title. The save is now validated and clamped, and a save failure can no longer block the result.
+- A lost run saved best fares and showed "Play Oslo again" with empty stars. Only cleared runs are saved now.
+- Also fixed: hint timers are cleared on quit, fast-forward resets on pause, and a road tap that only closes the sheet no longer moves the gold cab.
+
+**Tests:** 52/52 unit. The e2e builds a charger, plays wave 1 and turns the phone sideways; both screens pass with 0 errors.
+
+| Profile | fps avg | Load |
+|---|---|---|
+| Car | 46 | 3.8 MB |
+| Phone | 60 | 3.5 MB |
+
+**Next:** abilities (Surge, Boost, Semi drop), the city art kit, the globe campaign, then Santiago, Tokyo, San Francisco and Berlin.

@@ -33,6 +33,7 @@ export class CityMode {
   private par: number | null = null;
   private hinted = { tap: false, build: false };
   private done = false;
+  private timers: number[] = [];
   private onResize = () => this.reframe();
   private onHidden = () => { if (document.hidden) this.pause(); };
   private onBlur = () => this.pause();
@@ -63,9 +64,9 @@ export class CityMode {
     document.addEventListener('visibilitychange', this.onHidden);
     window.addEventListener('blur', this.onBlur);
     this.hud.toast(`${this.ctx.map.name}. One gold cab, three more and a charger. Go.`, 3600);
-    setTimeout(() => this.showBuildHint(), 3800);
+    this.timers.push(window.setTimeout(() => this.showBuildHint(), 3800));
     // par comes from the greedy bot; compute it while the player looks at the board
-    setTimeout(() => { this.par = parFor(this.recipeId); }, 1500);
+    this.timers.push(window.setTimeout(() => { this.par = parFor(this.recipeId); }, 1500));
   }
 
   private reframe() {
@@ -124,7 +125,7 @@ export class CityMode {
 
   private act(pick: ReturnType<typeof pickAt>) {
     const { bal } = this.ctx;
-    if (pick.kind !== 'pad') { this.hud.closeSheet(); this.board.setPreview(-1, 0); }
+    if (pick.kind !== 'pad' && this.hud.sheetOpen) { this.hud.closeSheet(); this.board.setPreview(-1, 0); if (pick.kind === 'road') return; }
     if (pick.kind === 'rider') {
       this.push({ type: 'tapRider', id: pick.id });
     } else if (pick.kind === 'pad') {
@@ -174,8 +175,10 @@ export class CityMode {
     const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (arrows[k]) { this.moveCursor(...arrows[k]); return true; }
     if (k === 'Enter') { if (!(document.activeElement instanceof HTMLButtonElement)) { this.tapCursor(); return true; } return false; }
-    if (k === ' ') { this.push({ type: 'startWave' }); return true; }
-    if (k === 'b' || k === 'B') { this.push({ type: 'buyCab' }); return true; }
+    // Space and B are shortcuts only when nothing else owns the key: no sheet, no focused button
+    const busy = this.hud.sheetOpen || document.activeElement instanceof HTMLButtonElement;
+    if (k === ' ' && !busy) { this.push({ type: 'startWave' }); return true; }
+    if ((k === 'b' || k === 'B') && !busy) { this.push({ type: 'buyCab' }); return true; }
     return false;
   }
 
@@ -234,7 +237,10 @@ export class CityMode {
     const stars = starsFor(this.s, par, this.ctx.bal);
     const won = this.s.phase === 'won';
     if (won) this.deps.audio.fanfare();
-    saveProgress(recordResult(loadProgress(), `${this.recipeId}:base`, stars, this.s.fares));
+    // only a cleared city counts; a save failure must never cost the player the result screen
+    if (won) {
+      try { saveProgress(recordResult(loadProgress(), `${this.recipeId}:base`, stars, this.s.fares)); } catch { /* storage full or blocked */ }
+    }
     const line = won
       ? stars === 3 ? 'Three stars. I did not think that was possible.' : stars === 2 ? 'Beat the bot. Now keep trust at 15 and nobody flat.' : 'Cleared. The bot made more money, though.'
       : `Trust ran out in wave ${this.s.wave + 1}. More chargers near the crowds.`;
@@ -256,6 +262,7 @@ export class CityMode {
   }
 
   destroy() {
+    this.timers.forEach(clearTimeout);
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onHidden);
     window.removeEventListener('blur', this.onBlur);
