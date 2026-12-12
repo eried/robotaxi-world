@@ -125,6 +125,48 @@ export class Audio {
     this.tone(67, this.ctx.currentTime, 0.18, 0.03, 'sine', this.sfx, 0.004);
   }
 
+  // ---------- city match sounds ----------
+  /** Pickup chime, pitched by the hotspot it came from, snapped to the next 8th note at 96 bpm. */
+  pickup(hotspotIndex: number) {
+    if (!this.ctx || this.muted) return;
+    const eighth = 60 / 96 / 2;
+    const now = this.ctx.currentTime;
+    const when = Math.ceil(now / eighth) * eighth;
+    if (when - this.lastNote < 0.06) return;
+    this.lastNote = when;
+    const m = 72 + PENTA[(hotspotIndex * 2) % 5] + (hotspotIndex > 2 ? 12 : 0);
+    this.tone(m, when, 0.9, 0.06, 'sine', this.sfx);
+    this.tone(m + 12, when, 0.35, 0.018, 'triangle', this.sfx);
+  }
+
+  /** Soft chord when a fare lands. */
+  dropoff() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    for (const m of [60, 64, 67]) this.tone(m + 12, now, 0.6, 0.018, 'sine', this.sfx, 0.01);
+  }
+
+  /** One soft falling note: a rider gave up or a rival took them. */
+  lost() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    this.tone(64, now, 0.25, 0.04, 'triangle', this.sfx, 0.004);
+    this.tone(57, now + 0.12, 0.45, 0.035, 'triangle', this.sfx, 0.004);
+  }
+
+  built() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    this.tone(67, now, 0.3, 0.05, 'triangle', this.sfx, 0.003);
+    this.tone(74, now + 0.08, 0.5, 0.05, 'triangle', this.sfx, 0.003);
+  }
+
+  waveStart() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    [60, 67, 72].forEach((m, i) => this.tone(m, now + i * 0.11, 0.8, 0.05, 'sine', this.sfx));
+  }
+
   // ---------- ambient music: slow pentatonic pads with a sparse bell line ----------
   private startMusic() {
     const chords = [

@@ -10,22 +10,20 @@ import type { Quality } from '../core/quality';
 import { buildEarthTextures } from './earth';
 import { createGlobe, type Globe } from './globe';
 import { Markers } from './markers';
-import { FleetView } from './fleet';
 import { Sparks } from './particles';
-import { CityGround, cityFrame } from './ground';
+import { CityGround } from './ground';
 import { Hinterland, landLookup } from './hinterland';
 import { TiltShift } from './tiltshift';
-import { FleetSwarm } from './swarm';
 import { GlobeCamera } from './camera';
 import { variantFile, loadModel, type FlatModel } from './models';
+import { BoardView, TILE } from './board';
+import { CityCamera, type Insets } from './cityCamera';
 import { CITIES, VEHICLES, type VehicleType } from '../game/world';
-import type { Fleet } from '../game/rules';
 
 export interface SceneApi {
   camera: GlobeCamera;
   markers: Markers;
   sparks: Sparks;
-  fleet: FleetView;
   globe: Globe;
   renderer: THREE.WebGLRenderer;
   models: Record<VehicleType, FlatModel>;
@@ -34,11 +32,19 @@ export interface SceneApi {
   pick(x: number, y: number, radiusPx?: number): number;
   /** Screen position of a city, or null when it is behind the globe. */
   project(i: number): { x: number; y: number } | null;
-  syncWorld(cities: Record<string, Fleet>): void;
   frame(dt: number, time: number): void;
   resize(): void;
   setQuality(q: Quality): void;
+  /** Shows a city board on the globe and switches to its diorama camera. */
+  enterCity(view: BoardView, cityId: string): CityCamera;
+  exitCity(): void;
+  /** HUD insets in CSS px so the board fits the free part of the screen. */
+  setCityInsets(i: Insets): void;
+  readonly city: { view: BoardView; camera: CityCamera } | null;
+  readonly canvas: HTMLCanvasElement;
 }
+
+const TILE_W = TILE;
 
 export async function createScene(
   canvas: HTMLCanvasElement,
@@ -91,13 +97,6 @@ export async function createScene(
   // grey placeholder settlement on all unclaimed land, generated near the camera from a hash (nothing stored)
   const hinter = new Hinterland(isLand, q.tier === 'desktop' ? 7000 : q.tier === 'car' ? 4500 : 2500);
   scene.add(hinter.mesh);
-  const fleet = new FleetView(models, q.maxVehiclesPerCity, isLand);
-  scene.add(fleet.group);
-  const swarm = new FleetSwarm();
-  // street-level vehicles are only built for cities near the camera focus
-  let allCities: Record<string, Fleet> = {};
-  let nearKey = '';
-  scene.add(swarm.points);
   const sparks = new Sparks(q.tier === 'desktop' ? 1600 : 800, q.pixelRatio);
   scene.add(sparks.points);
 
@@ -105,6 +104,14 @@ export async function createScene(
 
   // ---------- post-processing ----------
   let composer: EffectComposer;
+  let renderPass: RenderPass;
+  let city: { view: BoardView; camera: CityCamera; id: string } | null = null;
+  let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  function frameCity() {
+    if (!city) return;
+    const v = city.view;
+    city.camera.frame(v.center, v.normal, v.north, v.width * TILE_W, v.height * TILE_W, canvas.clientWidth, canvas.clientHeight, insets);
+  }
   let bloom: UnrealBloomPass;
   let fxaa: FXAAPass | null = null;
   const lens = new TiltShift();
@@ -113,8 +120,9 @@ export async function createScene(
     const rt = new THREE.WebGLRenderTarget(w * qq.pixelRatio, h * qq.pixelRatio, { type: THREE.HalfFloatType, samples: qq.msaa });
     composer = new EffectComposer(renderer, rt);
     composer.setPixelRatio(qq.pixelRatio);
-    composer.addPass(new RenderPass(scene, cam.camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(w * qq.bloomScale, h * qq.bloomScale), 0.7, 0.45, 0.9);
+    renderPass = new RenderPass(scene, city ? city.camera.camera : cam.camera);
+    composer.addPass(renderPass);
+    bloom = new UnrealBloomPass(new THREE.Vector2(w * qq.bloomScale, h * qq.bloomScale), city ? 0.12 : 0.7, 0.45, 0.9);
     composer.addPass(bloom);
     composer.addPass(lens.h);
     composer.addPass(lens.v);
@@ -145,7 +153,35 @@ export async function createScene(
 
   let quality = q;
   const api: SceneApi = {
-    camera: cam, markers, sparks, fleet, globe, renderer, models, envMap,
+    camera: cam, markers, sparks, globe, renderer, models, envMap, canvas,
+    get city() { return city; },
+    enterCity(view, cityId) {
+      if (city) api.exitCity();
+      city = { view, camera: new CityCamera(), id: cityId };
+      scene.add(view.group);
+      hinter.setOwned([cityId]);
+      markers.group.visible = false;
+      renderPass.camera = city.camera.camera;
+      lens.setBand(0.3, 0.3);
+      // late afternoon light from the south-west, whatever the globe's clock says
+      const east = new THREE.Vector3(0, 1, 0).cross(view.normal).normalize();
+      globe.setCloseUp(view.normal.clone().multiplyScalar(0.75).addScaledVector(view.north, -0.45).addScaledVector(east, -0.35));
+      bloom.strength = 0.12;
+      frameCity();
+      return city.camera;
+    },
+    exitCity() {
+      if (!city) return;
+      city.view.dispose();
+      city = null;
+      hinter.setOwned([]);
+      markers.group.visible = true;
+      renderPass.camera = cam.camera;
+      lens.setBand(0.045, 0.26);
+      globe.setCloseUp(null);
+      bloom.strength = 0.7;
+    },
+    setCityInsets(i) { insets = i; frameCity(); },
     pick(x, y, radiusPx = 44) {
       let best = -1, bestD = radiusPx * radiusPx;
       for (let i = 0; i < CITIES.length; i++) {
@@ -165,20 +201,11 @@ export async function createScene(
       return best;
     },
     project,
-    syncWorld(cities) {
-      allCities = cities;
-      nearKey = '';
-      swarm.sync(cities);
-      ground.sync(Object.keys(cities));
-      hinter.setOwned(Object.keys(cities));
-      const sizes: Record<string, number> = {};
-      for (const [id, f] of Object.entries(cities)) sizes[id] = f.cab + f.van + f.semi + f.optimus;
-      markers.setOwned(new Set(Object.keys(cities)), sizes);
-    },
     frame(dt, time) {
       cam.update(dt);
       cam.applyViewOffset(canvas.clientWidth, canvas.clientHeight);
-      globe.update(dt, cam.camera, time);
+      const view = city ? city.camera.camera : cam.camera;
+      globe.update(dt, view, time);
       // shadows only matter close up; follow the focus point
       const close = cam.dist < 1.5;
       renderer.shadowMap.autoUpdate = close && quality.shadowSize > 0;
@@ -192,25 +219,13 @@ export async function createScene(
         if (Math.abs(sc.right - half) > 1e-3) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.updateProjectionMatrix(); }
       }
       markers.update(dt, time, cam.dist);
-      fleet.update(time);
-      const streets = cam.dist < 1.4;
-      fleet.group.visible = streets;
-      if (streets) {
-        const near: Record<string, Fleet> = {};
-        for (const id in allCities) if (cityFrame(id).n.dot(cam.focus) > 0.9985) near[id] = allCities[id];
-        const key = Object.keys(near).map((id) => `${id}:${JSON.stringify(near[id])}`).join('|');
-        if (key !== nearKey) { nearKey = key; fleet.sync(near); }
-      }
-      // street-level trails; from orbit the swarm dots take over
-      fleet.setTrailFade(1 - THREE.MathUtils.smoothstep(cam.dist, 1.1, 1.35));
-      swarm.update(time, cam.dist);
-      fleet.setCameraDistance(cam.dist);
       ground.setCameraDistance(cam.dist);
       hinter.update(cam.focus, cam.dist);
       // sparks are sized for orbit; scale them down near the ground
       sparks.setScale(THREE.MathUtils.clamp((cam.dist - 1) * 2.5, 0.05, 1));
       sparks.update(dt);
-      lens.update(cam.camera, cam.focus, cam.dist, canvas.clientHeight * quality.pixelRatio);
+      if (city) lens.update(view, city.view.center, 1.0, canvas.clientHeight * quality.pixelRatio);
+      else lens.update(cam.camera, cam.focus, cam.dist, canvas.clientHeight * quality.pixelRatio);
       composer.render(dt);
     },
     resize() {
@@ -223,6 +238,7 @@ export async function createScene(
       // narrow portrait screens need a wider field of view to fit the globe
       cam.camera.fov = w / h < 0.8 ? 52 : 36;
       cam.camera.updateProjectionMatrix();
+      frameCity();
     },
     setQuality(nq) {
       quality = nq;

@@ -17,6 +17,8 @@ export interface Globe {
   sun: THREE.DirectionalLight;
   sunDir: THREE.Vector3;
   update(dt: number, camera: THREE.Camera, time: number): void;
+  /** City close-up: hide the shells between camera and ground, and hold the sun at a fixed direction. */
+  setCloseUp(sun: THREE.Vector3 | null): void;
 }
 
 export function createGlobe(tex: EarthTextures, q: Quality): Globe {
@@ -200,12 +202,18 @@ export function createGlobe(tex: EarthTextures, q: Quality): Globe {
   group.add(hemi);
 
   const tmp = new THREE.Vector3();
+  let fixedSun: THREE.Vector3 | null = null;
   return {
     group, earth, clouds, sun, sunDir,
+    setCloseUp(dir) {
+      fixedSun = dir ? dir.clone().normalize() : null;
+      clouds.visible = haze.visible = !dir;
+    },
     update(dt, camera, time) {
       // animated day/night line: the sun circles the globe once every 4 minutes
       const a = time * ((Math.PI * 2) / 240) + 0.6;
-      sunDir.set(Math.cos(a), 0.28, Math.sin(a)).normalize();
+      if (fixedSun) sunDir.copy(fixedSun);
+      else sunDir.set(Math.cos(a), 0.28, Math.sin(a)).normalize();
       sunDirView.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
       clouds.rotation.y += dt * 0.006;
       starUniforms.time.value = time;

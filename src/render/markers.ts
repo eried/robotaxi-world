@@ -1,11 +1,10 @@
-// City markers (rings + light beams) and corridor arcs.
+// City markers: rings and light beams.
 import * as THREE from 'three';
-import { CITIES, CORRIDORS, CITY_BY_ID } from '../game/world';
-import { arcPoints, latLonToVec3 } from './geo';
+import { CITIES } from '../game/world';
+import { latLonToVec3 } from './geo';
 
 const GOLD = new THREE.Color('#ffc65a');
 const TEAL = new THREE.Color('#3fd8c9');
-const DIM = new THREE.Color('#2a7f8a');
 
 export class Markers {
   group = new THREE.Group();
@@ -13,13 +12,11 @@ export class Markers {
   private rings: THREE.InstancedMesh;
   private beams: THREE.InstancedMesh;
   private ringUniforms = { time: { value: 0 } };
-  private arcNear = { value: 1 };
   private select: THREE.Mesh;
   private hover: THREE.Mesh;
   private owned = new Set<string>();
   private beamHeights = new Float32Array(CITIES.length);
   private beamTarget = new Float32Array(CITIES.length);
-  private arcs: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; cities: string[] }[] = [];
   private tmp = new THREE.Object3D();
   private selected = -1;
   private hovered = -1;
@@ -84,7 +81,6 @@ export class Markers {
     this.select.renderOrder = this.hover.renderOrder = 6;
 
     this.group.add(this.rings, this.beams, this.select, this.hover);
-    this.buildArcs();
     this.refresh();
   }
 
@@ -94,52 +90,12 @@ export class Markers {
     obj.scale.set(scale, scale, sy);
   }
 
-  private buildArcs() {
-    for (const c of CORRIDORS) {
-      for (let i = 0; i < c.cities.length - 1; i++) {
-        const a = CITY_BY_ID[c.cities[i]], b = CITY_BY_ID[c.cities[i + 1]];
-        const pts = arcPoints(latLonToVec3(a.lat, a.lon), latLonToVec3(b.lat, b.lon), 64, 0.12);
-        const curve = new THREE.CatmullRomCurve3(pts);
-        const geo = new THREE.TubeGeometry(curve, 96, 0.0022, 6, false);
-        const mat = new THREE.ShaderMaterial({
-          uniforms: { time: this.ringUniforms.time, near: this.arcNear, state: { value: 0 }, color: { value: TEAL.clone() } },
-          vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-          fragmentShader: `
-            uniform float time; uniform float near; uniform float state; uniform vec3 color; varying vec2 vUv;
-            void main(){
-              float ends = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x);
-              float dash = step(0.5, fract(vUv.x * 40.0 - time * 0.6));
-              float flow = pow(clamp(fract(vUv.x * 3.0 - time * 0.35), 0.0, 1.0), 6.0);
-              float a = state < 1.5 ? (0.18 + 0.25 * dash) * state : 0.45 + flow * 1.6;
-              a *= ends * near;
-              gl_FragColor = vec4(color * a * 1.4, a);
-            }`,
-          transparent: true,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-        });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.renderOrder = 4;
-        mesh.visible = false;
-        this.group.add(mesh);
-        this.arcs.push({ mesh, mat, cities: [a.id, b.id] });
-      }
-    }
-  }
-
   setOwned(owned: Set<string>, fleetSize: Record<string, number>) {
     this.owned = owned;
     CITIES.forEach((c, i) => {
       const n = fleetSize[c.id] ?? 0;
       this.beamTarget[i] = owned.has(c.id) ? 0.05 + Math.min(0.14, Math.log10(1 + n) * 0.06) : 0.0;
     });
-    for (const arc of this.arcs) {
-      const k = arc.cities.filter((id) => owned.has(id)).length;
-      const corridorDone = CORRIDORS.some((c) => c.cities.includes(arc.cities[0]) && c.cities.includes(arc.cities[1]) && c.cities.every((id) => owned.has(id)));
-      arc.mesh.visible = k > 0;
-      arc.mat.uniforms.state.value = corridorDone ? 2 : k === 2 ? 1 : 0.6;
-      (arc.mat.uniforms.color.value as THREE.Color).copy(corridorDone ? GOLD : DIM);
-    }
     this.refresh();
   }
 
@@ -163,8 +119,6 @@ export class Markers {
     // keep markers a readable size on screen at any zoom
     const zs = Math.max(0.06, (camDist - 1) * 1.15);
     if (Math.abs(zs - this.zoomScale) > 0.005) { this.zoomScale = zs; this.refresh(); }
-    // corridor arcs are a map overlay: fade them out at street level
-    this.arcNear.value = THREE.MathUtils.smoothstep(camDist, 1.06, 1.3);
     this.pulse += dt;
     CITIES.forEach((c, i) => {
       this.beamHeights[i] += (this.beamTarget[i] - this.beamHeights[i]) * Math.min(1, dt * 3);

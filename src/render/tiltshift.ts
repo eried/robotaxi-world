@@ -54,6 +54,11 @@ export class TiltShift {
     for (const p of [this.h, this.v]) p.uniforms.res.value.set(w, h);
   }
 
+  /** Width of the sharp band and the ramp into blur, as screen fractions. */
+  setBand(band: number, ramp: number) {
+    for (const p of [this.h, this.v]) { p.uniforms.band.value = band; p.uniforms.ramp.value = ramp; }
+  }
+
   /** Strength follows the zoom: nothing from orbit, full lens at diorama distance. */
   update(camera: THREE.Camera, focus: THREE.Vector3, dist: number, heightPx: number) {
     const k = 1 - THREE.MathUtils.smoothstep(dist, 1.18, 1.42);

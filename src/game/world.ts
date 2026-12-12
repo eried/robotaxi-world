@@ -1,9 +1,7 @@
-// Static world content: cities, corridors, continents, traits, skills, codex.
-// Numbers that tune the economy live in balance.json, not here.
+// Static world content: cities, continents, traits and vehicles.
 
 export type Trait = 'snow' | 'hills' | 'tourist' | 'nightlife' | 'port' | 'campus';
 export type VehicleType = 'cab' | 'van' | 'semi' | 'optimus';
-export type SkillId = Trait | 'highway' | 'fleet';
 export type ContinentId = 'NA' | 'SA' | 'EU' | 'AF' | 'AS' | 'OC';
 
 export interface City {
@@ -17,7 +15,6 @@ export interface City {
 
 export const TRAITS: Trait[] = ['snow', 'hills', 'tourist', 'nightlife', 'port', 'campus'];
 export const VEHICLES: VehicleType[] = ['cab', 'van', 'semi', 'optimus'];
-export const SKILLS: SkillId[] = [...TRAITS, 'highway', 'fleet'];
 
 export const TRAIT_INFO: Record<Trait, { label: string; icon: string }> = {
   snow: { label: 'Snow', icon: '❄' },
@@ -29,21 +26,10 @@ export const TRAIT_INFO: Record<Trait, { label: string; icon: string }> = {
 };
 
 export const VEHICLE_INFO: Record<VehicleType, { label: string; blurb: string; model: string }> = {
-  cab: { label: 'Cybercab', blurb: 'Two seats. No steering wheel.', model: 'cab' },
-  van: { label: 'Robovan', blurb: 'Lots of seats. Best in tourist and campus cities.', model: 'van' },
-  semi: { label: 'Semi', blurb: 'Moves freight. Best in port cities.', model: 'semi' },
-  optimus: { label: 'Optimus', blurb: 'Works the depot. Every car in the city earns more.', model: 'optimus' },
-};
-
-export const SKILL_INFO: Record<SkillId, { label: string; blurb: string }> = {
-  snow: { label: 'Snow Driving', blurb: 'Learned from miles in snowy cities.' },
-  hills: { label: 'Hill Climbing', blurb: 'Learned from miles in hilly cities.' },
-  tourist: { label: 'Landmark Routing', blurb: 'Learned from miles in tourist cities.' },
-  nightlife: { label: 'Night Vision', blurb: 'Learned from miles in nightlife cities.' },
-  port: { label: 'Dock Logistics', blurb: 'Learned from miles in port cities.' },
-  campus: { label: 'Pedestrian Flow', blurb: 'Learned from miles in campus cities.' },
-  highway: { label: 'Highway Merge', blurb: 'Learned from miles on completed corridors.' },
-  fleet: { label: 'Fleet Learning', blurb: 'Every mile teaches every car. Works everywhere.' },
+  cab: { label: 'Cybercab', blurb: 'Two seats, fast, cheap. The workhorse.', model: 'cab' },
+  van: { label: 'Robovan', blurb: 'Takes a whole group in one go. Slow to charge.', model: 'van' },
+  semi: { label: 'Semi', blurb: 'A charger on wheels. Tops up every cab it passes.', model: 'semi' },
+  optimus: { label: 'Optimus', blurb: 'Stands on a corner and keeps riders from wandering off.', model: 'optimus' },
 };
 
 export const CONTINENTS: Record<ContinentId, string> = {
@@ -104,47 +90,3 @@ export const CITIES: City[] = [
 
 export const CITY_BY_ID: Record<string, City> = Object.fromEntries(CITIES.map((x) => [x.id, x]));
 
-export interface Corridor { id: string; name: string; cities: string[] }
-
-export const CORRIDORS: Corridor[] = [
-  { id: 'southwest', name: 'Southwest Loop', cities: ['sfo', 'lax', 'las'] },
-  { id: 'lakes', name: 'Great Lakes Line', cities: ['chi', 'yyz', 'nyc'] },
-  { id: 'gulf', name: 'Gulf Arc', cities: ['aus', 'mex', 'mia'] },
-  { id: 'rockies', name: 'Front Range', cities: ['den', 'aus'] },
-  { id: 'cone', name: 'Southern Cone', cities: ['scl', 'bue', 'sao', 'rio'] },
-  { id: 'andes', name: 'Andes Link', cities: ['bog', 'scl'] },
-  { id: 'channel', name: 'Channel Link', cities: ['lon', 'par', 'ams'] },
-  { id: 'alps', name: 'Alpine Express', cities: ['zrh', 'rom', 'ber'] },
-  { id: 'iberia', name: 'Iberian Coast', cities: ['lis', 'bcn'] },
-  { id: 'nordic', name: 'Nordic Bridge', cities: ['osl', 'ber'] },
-  { id: 'cape', name: 'Cape to Cairo', cities: ['cai', 'nbo', 'cpt'] },
-  { id: 'gulfsea', name: 'Gulf Stream', cities: ['los', 'cpt'] },
-  { id: 'arabian', name: 'Arabian Sea', cities: ['dxb', 'bom', 'blr'] },
-  { id: 'strait', name: 'Malacca Strait', cities: ['sin', 'bkk'] },
-  { id: 'china', name: 'China Coast', cities: ['hkg', 'sha'] },
-  { id: 'eastsea', name: 'East Sea Line', cities: ['sel', 'tyo'] },
-  { id: 'tasman', name: 'Tasman Link', cities: ['syd', 'mel', 'akl'] },
-];
-
-// Hidden trait pairs. Discovered by owning a city that has both traits.
-export interface CodexEntry { id: string; traits: [Trait, Trait]; name: string; text: string }
-
-export const CODEX: CodexEntry[] = [
-  { id: 'snow-hills', traits: ['snow', 'hills'], name: 'Switchback Snowline', text: 'Icy hairpins at 3 a.m. and nobody at the wheel to panic.' },
-  { id: 'snow-tourist', traits: ['snow', 'tourist'], name: 'Ski Shuttle', text: 'Drops you at the lift with the seats already warm.' },
-  { id: 'snow-nightlife', traits: ['snow', 'nightlife'], name: 'Frost Nights', text: 'Home from the bar at minus 20 without waiting outside.' },
-  { id: 'snow-port', traits: ['snow', 'port'], name: 'Icebreaker Docks', text: 'The harbour freezes over and the trucks keep going.' },
-  { id: 'snow-campus', traits: ['snow', 'campus'], name: 'Winter Term', text: 'Nobody walks to the 8 a.m. lecture in a blizzard anymore.' },
-  { id: 'hills-tourist', traits: ['hills', 'tourist'], name: 'Scenic Ridge', text: 'The car stops at every viewpoint. Somebody put that in the config.' },
-  { id: 'hills-nightlife', traits: ['hills', 'nightlife'], name: 'Hilltop Lights', text: 'Late rides up the hill with the whole city lit up below.' },
-  { id: 'hills-port', traits: ['hills', 'port'], name: 'Harbour Heights', text: 'Steep streets down to the water. Handbrake not included.' },
-  { id: 'hills-campus', traits: ['hills', 'campus'], name: 'Lab on the Hill', text: 'Researchers ride up, the car drives itself back down.' },
-  { id: 'tourist-nightlife', traits: ['tourist', 'nightlife'], name: 'Neon Postcard', text: 'Sightseeing at 2 a.m., since nobody has to drive.' },
-  { id: 'tourist-port', traits: ['tourist', 'port'], name: 'Cruise Terminal', text: 'Three thousand people off one ship and no taxi line.' },
-  { id: 'tourist-campus', traits: ['tourist', 'campus'], name: 'Museum Mile', text: 'Students and tourists on the same routes. Nobody gets lost.' },
-  { id: 'nightlife-port', traits: ['nightlife', 'port'], name: 'Night Shift Harbour', text: 'The docks and the clubs keep the same hours.' },
-  { id: 'nightlife-campus', traits: ['nightlife', 'campus'], name: 'Finals Week', text: 'The library closes at 2. The car is already outside.' },
-  { id: 'port-campus', traits: ['port', 'campus'], name: 'Maritime Academy', text: 'Logistics class, taught by the trucks.' },
-];
-
-export const START_CITY_SUGGESTIONS = ['sfo', 'aus', 'lon', 'tyo', 'syd', 'sao'];
