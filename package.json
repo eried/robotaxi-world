@@ -1,7 +1,7 @@
 {
   "name": "robotaxi-world",
   "version": "0.1.0",
-  "description": "Robotaxi World: a one-finger incremental strategy game on a 3D globe.",
+  "description": "Robotaxi World: a fan-made robotaxi tower defense on a 3D globe. Start in Oslo.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && vite build",

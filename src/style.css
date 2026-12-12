@@ -304,3 +304,11 @@ button { font: inherit; color: inherit; }
 .stars { display: flex; gap: var(--s2); font-size: 40px; color: var(--line); }
 .stars .is-on { color: var(--gold-400); }
 .ctoasts .toast { white-space: normal; overflow: visible; text-overflow: clip; }
+@media (max-height: 500px) {
+  .cbar { padding-top: 0; padding-bottom: 0; }
+  .cbar .btn--round { min-height: 44px; min-width: 44px; width: 44px; }
+  .cdock { flex-direction: row; justify-content: center; }
+  .cdock__row .btn { min-height: 48px; }
+  .ctoasts { top: 60px; }
+  .sheet { bottom: 72px; }
+}

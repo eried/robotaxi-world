@@ -1,8 +1,22 @@
-// Plays 3 minutes by script, saves a screenshot every 20 s, and records console errors, fps and load size.
+// Plays the first Oslo wave the way a person would: build a charger, start the wave, tap riders.
+// Saves screenshots, and records console errors, fps and load size.
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const PLAY_SECONDS = Number(process.env.PLAY_SECONDS ?? 180);
+type Pt = { x: number; y: number };
+interface Rw {
+  fps: number;
+  state: null | {
+    phase: string; wave: number; trust: number; fares: number; cash: number;
+    chargers: { pad: number }[];
+    riders: { id: number; state: string; patience: number }[];
+  };
+  city: null | { padScreen(pad: number): Pt; riderScreen(id: number): Pt | null };
+}
+const rw = (page: Page) => page.evaluate(() => {
+  const w = (window as unknown as { __rw: Rw }).__rw;
+  return { fps: w.fps, state: w.state };
+});
 
 async function tap(page: Page, selector: string) {
   const el = page.locator(selector).first();
@@ -10,99 +24,114 @@ async function tap(page: Page, selector: string) {
   else await el.click();
 }
 
-test('play three minutes', async ({ page }, info) => {
+async function tapAt(page: Page, p: Pt) {
+  if (test.info().project.use.hasTouch) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
+}
+
+test('play the first Oslo wave', async ({ page }, info) => {
   const out = `test-results/e2e/${info.project.name}`;
   mkdirSync(out, { recursive: true });
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(String(e)));
-  let bytes = 0;
-  let bytesAtReady = -1;
-  page.on('response', async (r) => {
-    try { bytes += (await r.body()).length; } catch { /* redirects etc. */ }
-  });
 
   const t0 = Date.now();
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __rwReady?: number }).__rwReady, null, { timeout: 60000 });
   const readyMs = Date.now() - t0;
-  // bytes fetched before the game was ready, from resource timing (response bodies may still be in flight)
-  bytesAtReady = await page.evaluate(() => {
+  const loadBytes = await page.evaluate(() => {
     const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')] as PerformanceResourceTiming[];
     return entries.reduce((n, e) => n + (e.encodedBodySize || e.transferSize || 0), 0);
   });
-  // wait for the loader to fade and the title animation to settle before capturing the title
   await page.locator('.screen.title:not(.is-hidden)').waitFor();
   await page.locator('#loading.is-hidden').waitFor({ state: 'attached' });
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(2000);
+
+  // nothing but the title at boot: no empty side panel
+  await expect(page.locator('.panel:visible')).toHaveCount(0);
   await page.screenshot({ path: `${out}/00-title.png` });
 
-  await tap(page, '#play');
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${out}/01-picker.png` });
-  await tap(page, '#start-here');
-  await page.waitForTimeout(1000);
+  // credits open on their own screen and come back
+  await tap(page, '#credits');
+  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+  await tap(page, '#credits-back');
+  await expect(page.locator('#play')).toBeVisible();
 
-  const fps: number[] = [];
-  let shot = 2;
-  const start = Date.now();
-  let nextShot = 20;
-  let bought = 0;
-  // A simple human-like player: save for the next city and launch it from its panel,
-  // otherwise buy the cheapest fleet button. Visit each other tab once.
-  const visits: [number, string][] = [[95, 'stats'], [125, 'skills'], [150, 'codex']];
-  while ((Date.now() - start) / 1000 < PLAY_SECONDS) {
-    const elapsed = (Date.now() - start) / 1000;
-    fps.push(await page.evaluate(() => (window as unknown as { __rw: { fps: number } }).__rw.fps));
-    const visit = visits.find(([t]) => elapsed >= t && elapsed < t + 12);
-    if (visit) {
-      if (!(await page.locator(`[data-tab="${visit[1]}"].is-active`).count())) await tap(page, `[data-tab="${visit[1]}"]`);
-    } else {
-      const plan = await page.evaluate(() => {
-        const rw = (window as unknown as { __rw: { app: { state: { miles: number; cities: Record<string, unknown> }; select(i: number): void }; purchaseCost(p: unknown): number; cityIndex(id: string): number } }).__rw;
-        const ids = ['lax', 'las', 'den', 'mex', 'nyc', 'yyz', 'chi', 'mia', 'lon', 'par', 'ams', 'ber', 'tyo', 'sel', 'syd'];
-        const next = ids.find((id) => !(id in rw.app.state.cities))!;
-        const cost = rw.purchaseCost({ kind: 'city', city: next });
-        if (rw.app.state.miles >= cost) { rw.app.select(rw.cityIndex(next)); return 'launch'; }
-        // keep a reserve so the city is reached: only spend what exceeds 0 when the city is far away
-        return rw.app.state.miles < cost * 0.5 ? 'fleet' : 'save';
-      });
-      if (plan === 'launch') {
-        await page.waitForTimeout(400);
-        const launch = page.locator('.panel .buy:not([disabled])', { hasText: 'Launch' }).first();
-        if (await launch.count()) { await (info.project.use.hasTouch ? launch.tap() : launch.click()); bought++; }
-      } else if (plan === 'fleet') {
-        if (!(await page.locator('[data-tab="city"].is-active').count())) await tap(page, '[data-tab="city"]');
-        const btn = page.locator('.panel .buy:not([disabled])').first();
-        if (await btn.count()) { await (info.project.use.hasTouch ? btn.tap() : btn.click()).catch(() => {}); bought++; }
-      }
-    }
-    if (elapsed >= nextShot) {
-      await page.screenshot({ path: `${out}/${String(shot++).padStart(2, '0')}-t${Math.round(elapsed)}s.png` });
-      nextShot += 20;
-    }
-    await page.waitForTimeout(700);
-  }
-  const final = await page.evaluate(() => {
-    const s = (window as unknown as { __rw: { state: { cities: object; miles: number; totalMiles: number } } }).__rw.state;
-    return { cities: Object.keys(s.cities).length, totalMiles: s.totalMiles };
+  await tap(page, '#play');
+  await page.waitForFunction(() => (window as unknown as { __rw: Rw }).__rw.state?.phase === 'build', null, { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${out}/01-oslo-build.png` });
+
+  // build a second charger on the first free pad, through the pad sheet
+  const pad = await page.evaluate(() => {
+    const s = (window as unknown as { __rw: Rw }).__rw.state!;
+    const used = new Set(s.chargers.map((c) => c.pad));
+    // pad 2 sits near the station; fall back to any free pad
+    return [2, 4, 7, 0, 1, 3, 5, 6, 8].find((i) => !used.has(i))!;
   });
+  const padPt = await page.evaluate((i) => (window as unknown as { __rw: Rw }).__rw.city!.padScreen(i), pad);
+  await tapAt(page, padPt);
+  const build = page.locator('.sheet button', { hasText: 'Build' });
+  await expect(build).toBeVisible();
+  await page.screenshot({ path: `${out}/02-pad-sheet.png` });
+  await tap(page, '.sheet button:has-text("Build")');
+  await page.waitForFunction(() => (window as unknown as { __rw: Rw }).__rw.state!.chargers.length === 2, null, { timeout: 5000 });
+
+  // start wave 1 and play it: tap the most impatient rider every so often
+  await tap(page, '#start-wave');
+  await page.waitForFunction(() => (window as unknown as { __rw: Rw }).__rw.state?.phase === 'wave', null, { timeout: 5000 });
+  const fps: number[] = [];
+  let taps = 0;
+  let shot = 3;
+  const start = Date.now();
+  for (;;) {
+    const { fps: f, state } = await rw(page);
+    fps.push(f);
+    if (!state || state.phase !== 'wave' || state.wave > 0) break;
+    if ((Date.now() - start) / 1000 > 120) break;
+    const target = await page.evaluate(() => {
+      const w = (window as unknown as { __rw: Rw }).__rw;
+      const r = w.state!.riders.filter((x) => x.state === 'waiting').sort((a, b) => a.patience - b.patience)[0];
+      return r ? w.city!.riderScreen(r.id) : null;
+    });
+    if (target) { await tapAt(page, target); taps++; }
+    if (taps === 4) await page.screenshot({ path: `${out}/${String(shot++).padStart(2, '0')}-wave1.png` });
+    await page.waitForTimeout(1500);
+  }
+  const after = (await rw(page)).state!;
+  await page.screenshot({ path: `${out}/${String(shot++).padStart(2, '0')}-after-wave1.png` });
+
+  // the phone turns sideways and back without breaking anything
+  if (info.project.use.hasTouch) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${out}/${String(shot++).padStart(2, '0')}-landscape.png` });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
+    await expect(page.locator('#start-wave')).toBeVisible();
+  }
+
   const sorted = [...fps].filter((x) => x > 0).sort((a, b) => a - b);
   const summary = {
     project: info.project.name,
     readyMs,
-    loadBytes: bytesAtReady,
-    totalBytes: bytes,
+    loadBytes,
     fpsAvg: sorted.reduce((a, b) => a + b, 0) / Math.max(1, sorted.length),
     fpsP5: sorted[Math.floor(sorted.length * 0.05)] ?? 0,
-    fpsMin: sorted[0] ?? 0,
-    purchases: bought,
-    ...final,
+    taps,
+    phase: after.phase,
+    wave: after.wave,
+    trust: after.trust,
+    fares: after.fares,
     consoleErrors: errors,
   };
   writeFileSync(`${out}/summary.json`, JSON.stringify(summary, null, 2));
   console.log(JSON.stringify(summary));
   expect(errors, 'console errors').toEqual([]);
-  expect(bytesAtReady, 'first load under 15 MB').toBeLessThan(15 * 1024 * 1024);
-  expect(final.cities, 'reached more than one city').toBeGreaterThan(1);
+  expect(loadBytes, 'first load under 15 MB').toBeLessThan(15 * 1024 * 1024);
+  expect(after.phase, 'survived wave 1').not.toBe('lost');
+  expect(after.wave, 'wave 1 finished').toBeGreaterThanOrEqual(1);
+  expect(after.fares, 'earned fares').toBeGreaterThan(0);
+  expect(summary.fpsAvg, 'average fps').toBeGreaterThanOrEqual(30);
 });

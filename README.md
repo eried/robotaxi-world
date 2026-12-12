@@ -1,14 +1,13 @@
 # Robotaxi World
 
-A one-finger incremental strategy game on a 3D globe. Start with one two-seat gold cab in a city you pick. Rides finish on their own and pay miles. Spend miles on vehicles, new cities and fleet skills until the whole world is autonomous.
+Tower defense where the attackers want a ride. Riders pour out of the station, the harbour and the park. You put chargers down, your cabs pick people up inside the charger rings, and rival fleets try to steal whoever waits too long. Lose all your trust and Oslo is done with you.
 
 Fan-made concept. Not affiliated with Tesla.
 
 ![Title screen](docs/screenshots/title.png)
-![Playing on a 1920x1200 car screen](docs/screenshots/play-car.png)
-![Street view](docs/screenshots/street-view.png)
+![Oslo on a 1920x1200 car screen](docs/screenshots/play-car.png)
 ![Cybercab- and Robovan-style models](docs/screenshots/vehicles.png)
-<img src="docs/screenshots/play-phone.png" alt="Playing on a phone" width="260">
+<img src="docs/screenshots/play-phone.png" alt="Oslo on a phone" width="260">
 
 ## Play
 
@@ -26,44 +25,45 @@ The build uses relative paths, so `dist/` runs from any folder: GitHub Pages, a 
 
 | Input | Action |
 | --- | --- |
-| Touch / mouse | Drag to spin the globe, pinch or scroll to zoom, tap a city to open it, tap a gold button to buy |
-| Keyboard | Arrows jump between cities · Enter selects · Esc goes back · 1–4 buy Cybercab / Robovan / Semi / Optimus · U launches the selected city · Q / E switch tabs · M mutes |
-| Gamepad | Left stick snaps between cities · A selects · B goes back · LB / RB switch tabs · D-pad moves through buttons · right stick spins the globe · triggers zoom · Start opens the menu |
+| Touch / mouse | Tap an empty pad to build a charger · tap a rider to send a cab now (pays more) · tap a road to send the gold cab there |
+| Keyboard | Arrows move the cursor · Enter taps it · Space starts the wave · B buys a cab · Esc pauses · M mutes |
+| Gamepad | Stick or D-pad moves the cursor · A taps · X starts the wave · Y buys a cab · hold RT to fast-forward the break · Start pauses |
 
 ## How it plays
 
-- **Vehicles:** Cybercab (2 seats), Robovan (group rides, loves tourist and campus cities), Semi (freight, strong in ports) and Optimus (depot automation that boosts a whole city).
-- **Cities:** 40 cities with traits: snow, hills, tourist, nightlife, port, campus. Every city you add boosts the whole network.
-- **Skills:** miles driven in a condition teach that skill to every city. 8 skills: one per trait, plus Highway Merge (corridors) and Fleet Learning (everything). You can also pay to train them.
-- **Corridors and continents:** owning every city on a corridor or a continent gives a bonus.
-- **Codex:** cities with two traits hide a pair. Owning one reveals it and adds a permanent bonus.
-- **Version 2.0:** after covering the world you can ship one new version: the fleet restarts and every mile counts triple. Skills and codex stay.
-- No fail state, no timers, nothing decays.
+- **Chargers are the towers.** A cab only sees riders within 3 blocks of a charger. Each charger has 2 stalls.
+- **Riders are the waves.** Five waves per city. They wait with a ring that drains. Groups wait longer and pay more.
+- **Rivals.** Old Yellow is slow and goes for riders who have waited too long. Kerbside parks on your charger curbs so you can't pick up there. Each rider a rival takes costs 1 trust.
+- **Batteries.** Cabs won't take a ride they can't finish. One that runs flat anyway costs you trust.
+- **The gold cab** is yours to drive: tap a road and it goes there and grabs whoever is waiting nearby.
+- **Stars.** Finish for one. Beat the greedy bot's fares for two. Also keep trust at 15 and nobody flat for three.
+
+Santiago, Tokyo, San Francisco and Berlin come after Oslo.
 
 ## Project layout
 
 | Path | What |
 | --- | --- |
-| `src/game/balance.json` | Every balance number |
-| `src/game/rules.ts` | Game rules as pure functions (no DOM, no rendering) |
-| `src/game/world.ts` | Cities, traits, corridors, skills, codex |
-| `src/game/sim.ts` | Headless bots used by the economy tests |
-| `src/render/` | three.js scene: globe, atmosphere, clouds, markers, fleet, particles, camera |
-| `src/ui/`, `src/app.ts` | Panels, charts, HUD, input, saving |
+| `src/game/td/` | The match as pure functions: grid, BFS paths, cabs, rivals, waves, stars, bots |
+| `src/game/td/recipes/` | One JSON board per city (`osl.json`) |
+| `src/game/balance.json` | Every balance number (`td`) |
+| `src/city/` | CityMode: runs the match, routes taps, keys and gamepad |
+| `src/render/` | three.js scene: globe, the city board, diorama camera, tilt-shift |
+| `src/ui/`, `src/app.ts` | HUD, title, credits, saving |
 | `src/audio/audio.ts` | Synthesised music and sound |
 | `assets/` | Models (`assets/models/<name>.glb`, loaded by name, replaceable), HDRI, land data |
-| `scripts/` | Model generator, balance fitting, licence check, sim report |
+| `scripts/` | Model generator, bot report, licence check |
 
 ## Tests
 
 ```bash
-npm test                 # Vitest: rule unit tests + 4-hour economy simulation (3 bots, 2 start cities)
-npm run test:e2e         # Playwright: 3 minutes of scripted play at 1920x1200 and 390x844 (needs npm run build)
+npm test                 # Vitest: match rules, cabs, rivals, input, camera fit, bot bands
+npm run sim              # idle, random and greedy bots on 5 seeds
+npm run test:e2e         # Playwright: build a charger and play wave 1 at 1920x1200 and 390x844 (needs npm run build)
 npm run licences         # every file in assets/ must have a row in CREDITS.md
-npx tsx scripts/fit.ts 10 --write   # refit the city cost table to the target pacing
 ```
 
-The economy test passes when every bot gets its second city within 60 s and its fifth within 5 minutes, covers the world in 3 to 4 hours, is never more than 30% faster than another bot, and never waits more than 60 s with nothing affordable.
+The bands are the balance contract: the idle bot loses by wave 3, the random bot loses before the end, the greedy bot wins every seed. Tune `balance.json` and the recipe waves, not the bands.
 
 ## Quality tiers
 
@@ -75,7 +75,7 @@ Drop a GLB with the same name into `assets/models/` (`cab.glb`, `van.glb`, `semi
 
 ## Vehicle looks
 
-Every vehicle has six looks. Open **Menu → Vehicle looks** (or `tools/models.html`) to pick one per vehicle. Variants are generated by `npm run models` into `assets/models/variants/`, and only the chosen files are loaded. For a quick test, add `?cab=3&van=2` to the game URL.
+Every vehicle has six looks. Open `tools/models.html` to pick one per vehicle. Variants are generated by `npm run models` into `assets/models/variants/`, and only the chosen files are loaded. For a quick test, add `?cab=3&van=2` to the game URL.
 
 ![Model gallery](docs/screenshots/model-gallery.png)
 
