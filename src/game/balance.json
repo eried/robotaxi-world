@@ -109,5 +109,50 @@
   },
   "ride": {
     "seconds": 4
+  },
+  "td": {
+    "step": 0.05,
+    "startCash": 150,
+    "startCabs": 3,
+    "trust": 20,
+    "breakSeconds": 15,
+    "patience": 20,
+    "groupPatience": 26,
+    "fareBase": 10,
+    "farePerTile": 2,
+    "priorityBonus": 1.25,
+    "cab": {
+      "speed": 2.5,
+      "drainEmpty": 1.0,
+      "drainLoaded": 1.5,
+      "low": 20,
+      "chargeRate": 12
+    },
+    "gold": {
+      "speed": 3
+    },
+    "charger": {
+      "cost": 100,
+      "stalls": 2,
+      "ring": 3,
+      "buildSeconds": 3
+    },
+    "rivals": {
+      "oldYellow": {
+        "speed": 1.6,
+        "grabBelow": 0.5,
+        "parks": false
+      },
+      "kerbside": {
+        "speed": 2.2,
+        "grabBelow": 0.5,
+        "parks": true
+      }
+    },
+    "fleetCap": 10,
+    "cabCost": 120,
+    "stars": {
+      "trust3": 15
+    }
   }
 }
