@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "sim": "tsx scripts/sim.ts",
+    "sim": "tsx scripts/bots.ts",
     "models": "tsx scripts/make-models.ts",
     "licences": "tsx scripts/check-licences.ts",
     "check": "npm run licences && vitest run && npm run build",

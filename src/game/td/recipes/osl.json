@@ -20,19 +20,231 @@
     "~~~~~~~~~~~~",
     "~~~~~~~~~~~~"
   ],
-  "pads": [[4, 1], [10, 1], [8, 4], [1, 5], [10, 4], [2, 7], [8, 7], [10, 8], [5, 8], [2, 10], [7, 10], [10, 10], [4, 11]],
-  "startCharger": [10, 8],
-  "hotspots": [
-    { "id": "station", "name": "Oslo S", "at": [10, 7] },
-    { "id": "harbour", "name": "Aker Brygge", "at": [1, 13] },
-    { "id": "park", "name": "Frognerparken", "at": [1, 1] }
+  "pads": [
+    [
+      4,
+      1
+    ],
+    [
+      10,
+      1
+    ],
+    [
+      8,
+      4
+    ],
+    [
+      1,
+      5
+    ],
+    [
+      10,
+      4
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      8,
+      7
+    ],
+    [
+      10,
+      8
+    ],
+    [
+      5,
+      8
+    ],
+    [
+      2,
+      10
+    ],
+    [
+      7,
+      10
+    ],
+    [
+      10,
+      10
+    ],
+    [
+      4,
+      11
+    ]
   ],
-  "landmarks": [{ "id": "opera", "at": [5, 13] }],
+  "startCharger": [
+    10,
+    8
+  ],
+  "hotspots": [
+    {
+      "id": "station",
+      "name": "Oslo S",
+      "at": [
+        10,
+        7
+      ]
+    },
+    {
+      "id": "harbour",
+      "name": "Aker Brygge",
+      "at": [
+        1,
+        13
+      ]
+    },
+    {
+      "id": "park",
+      "name": "Frognerparken",
+      "at": [
+        1,
+        1
+      ]
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "opera",
+      "at": [
+        5,
+        13
+      ]
+    }
+  ],
   "waves": [
-    { "duration": 45, "spawns": [{ "hotspot": "station", "count": 14, "kind": "commuter" }], "rivals": [{ "company": "oldYellow", "count": 2 }] },
-    { "duration": 45, "spawns": [{ "hotspot": "station", "count": 6, "kind": "commuter" }, { "hotspot": "harbour", "count": 6, "kind": "commuter" }, { "hotspot": "park", "count": 6, "kind": "commuter" }], "rivals": [{ "company": "oldYellow", "count": 2 }] },
-    { "duration": 45, "spawns": [{ "hotspot": "harbour", "count": 12, "kind": "commuter" }, { "hotspot": "harbour", "count": 3, "kind": "group" }], "rivals": [{ "company": "kerbside", "count": 2 }, { "company": "oldYellow", "count": 1 }] },
-    { "duration": 50, "spawns": [{ "hotspot": "station", "count": 16, "kind": "commuter" }, { "hotspot": "harbour", "count": 6, "kind": "commuter" }, { "hotspot": "park", "count": 4, "kind": "commuter" }], "rivals": [{ "company": "kerbside", "count": 2 }, { "company": "oldYellow", "count": 2 }] },
-    { "duration": 55, "spawns": [{ "hotspot": "park", "count": 20, "kind": "commuter" }, { "hotspot": "park", "count": 4, "kind": "group" }], "rivals": [{ "company": "kerbside", "count": 3 }, { "company": "oldYellow", "count": 2 }] }
+    {
+      "duration": 45,
+      "spawns": [
+        {
+          "hotspot": "station",
+          "count": 14,
+          "kind": "commuter"
+        }
+      ],
+      "rivals": [
+        {
+          "company": "oldYellow",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "duration": 45,
+      "spawns": [
+        {
+          "hotspot": "station",
+          "count": 6,
+          "kind": "commuter"
+        },
+        {
+          "hotspot": "harbour",
+          "count": 6,
+          "kind": "commuter"
+        },
+        {
+          "hotspot": "park",
+          "count": 6,
+          "kind": "commuter"
+        }
+      ],
+      "rivals": [
+        {
+          "company": "oldYellow",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "duration": 45,
+      "spawns": [
+        {
+          "hotspot": "harbour",
+          "count": 14,
+          "kind": "commuter"
+        },
+        {
+          "hotspot": "harbour",
+          "count": 3,
+          "kind": "group"
+        },
+        {
+          "hotspot": "station",
+          "count": 4,
+          "kind": "commuter"
+        }
+      ],
+      "rivals": [
+        {
+          "company": "kerbside",
+          "count": 2
+        },
+        {
+          "company": "oldYellow",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "duration": 50,
+      "spawns": [
+        {
+          "hotspot": "station",
+          "count": 22,
+          "kind": "commuter"
+        },
+        {
+          "hotspot": "harbour",
+          "count": 9,
+          "kind": "commuter"
+        },
+        {
+          "hotspot": "park",
+          "count": 7,
+          "kind": "commuter"
+        }
+      ],
+      "rivals": [
+        {
+          "company": "kerbside",
+          "count": 2
+        },
+        {
+          "company": "oldYellow",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "duration": 55,
+      "spawns": [
+        {
+          "hotspot": "park",
+          "count": 28,
+          "kind": "commuter"
+        },
+        {
+          "hotspot": "park",
+          "count": 5,
+          "kind": "group"
+        },
+        {
+          "hotspot": "station",
+          "count": 6,
+          "kind": "commuter"
+        }
+      ],
+      "rivals": [
+        {
+          "company": "kerbside",
+          "count": 3
+        },
+        {
+          "company": "oldYellow",
+          "count": 2
+        }
+      ]
+    }
   ]
 }

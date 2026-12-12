@@ -150,7 +150,7 @@
       }
     },
     "fleetCap": 10,
-    "cabCost": 120,
+    "cabCost": 150,
     "stars": {
       "trust3": 15
     }

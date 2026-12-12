@@ -96,6 +96,15 @@ function sendToCharge(s: MatchState, ctx: MatchCtx, cab: Cab) {
   cab.target = ctx.map.padCurb[ch.pad];
 }
 
+/** Battery a trip needs: to the rider, the ride, then to the nearest built charger, plus a small reserve. */
+export function tripCost(s: MatchState, ctx: MatchCtx, cab: Cab, r: Rider): number {
+  const { drainEmpty, drainLoaded } = ctx.bal.cab;
+  const back = Math.min(...s.chargers.filter(built).map((c) => steps(ctx, r.dest, ctx.map.padCurb[c.pad])), 1e6);
+  return drainEmpty * steps(ctx, cab.cell, r.curb) + drainLoaded * steps(ctx, r.curb, r.dest) + drainEmpty * (back >= 1e6 ? 0 : back) + 3;
+}
+
+export const canTake = (s: MatchState, ctx: MatchCtx, cab: Cab, r: Rider) => cab.battery >= tripCost(s, ctx, cab, r);
+
 /** Idle cabs take the nearest unclaimed rider: priority riders anywhere first, then riders inside a ring. */
 export function dispatch(s: MatchState, ctx: MatchCtx) {
   const blocked = blockedCurbs(s);
@@ -105,9 +114,12 @@ export function dispatch(s: MatchState, ctx: MatchCtx) {
     const open = s.riders.filter((r) => r.state === 'waiting' && r.claimedBy === null && !blocked.has(r.curb));
     const pri = open.filter((r) => r.priority);
     const pool = pri.length ? pri : open.filter((r) => inRing(s, ctx, r.curb));
-    if (!pool.length) continue;
-    const r = pool.reduce((a, b) => (steps(ctx, cab.cell, b.curb) < steps(ctx, cab.cell, a.curb) ? b : a));
-    if (steps(ctx, cab.cell, r.curb) >= 1e6) continue;
+    const ok = pool.filter((r) => steps(ctx, cab.cell, r.curb) < 1e6 && canTake(s, ctx, cab, r));
+    if (!ok.length) {
+      if (pool.length && cab.battery < 100) sendToCharge(s, ctx, cab);
+      continue;
+    }
+    const r = ok.reduce((a, b) => (steps(ctx, cab.cell, b.curb) < steps(ctx, cab.cell, a.curb) ? b : a));
     assign(s, cab, r);
   }
 }

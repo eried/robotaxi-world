@@ -4,7 +4,7 @@
 import BALANCE from '../balance.json';
 import { FieldCache, Tile, type Cell } from './grid';
 import { buildCity, RECIPES } from './recipe';
-import { assign, built, charge, dispatch, moveCabs, moveRivals, placeMover, rand, riderById, sendRivalsHome, spawnRival, steps } from './agents';
+import { assign, built, canTake, charge, dispatch, moveCabs, moveRivals, placeMover, rand, riderById, sendRivalsHome, spawnRival, steps } from './agents';
 import type { Cab, Input, MatchCtx, MatchState, Rider, TdBalance } from './types';
 
 export const TD: TdBalance = (BALANCE as unknown as { td: TdBalance }).td;
@@ -90,7 +90,7 @@ function applyInput(s: MatchState, ctx: MatchCtx, inp: Input) {
       const current = s.cabs.find((c) => c.id === r.claimedBy);
       if (current) return; // already on its way
       const free = s.cabs.filter((c) => !c.gold && c.battery >= bal.cab.low
-        && (c.mode === 'idle' || (c.mode === 'toRider' && !riderById(s, c.riderId)?.priority)));
+        && (c.mode === 'idle' || (c.mode === 'toRider' && !riderById(s, c.riderId)?.priority)) && canTake(s, ctx, c, r));
       if (!free.length) return;
       const cab = free.reduce((a, b) => (steps(ctx, b.cell, r.curb) < steps(ctx, a.cell, r.curb) ? b : a));
       assign(s, cab, r);
