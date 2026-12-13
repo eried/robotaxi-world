@@ -43,5 +43,63 @@
     "stars": {
       "trust3": 15
     }
+  },
+  "turf": {
+    "rounds": 18,
+    "winZones": 4,
+    "rivalZonesToLose": 3,
+    "conquerAt": 9,
+    "conquerLead": 2,
+    "cars": {
+      "cab": {
+        "battery": 16,
+        "seats": 2
+      },
+      "van": {
+        "battery": 20,
+        "seats": 6
+      }
+    },
+    "regen": 8,
+    "regenPerZone": 1,
+    "fare": {
+      "single": 3,
+      "group": 7
+    },
+    "patience": 3,
+    "walkPenalty": 1,
+    "spawn": {
+      "base": 3,
+      "everyRounds": 4,
+      "max": 6,
+      "groupFrom": 4,
+      "groupChance": 0.25,
+      "minTrip": 3,
+      "maxTrip": 7
+    },
+    "rivals": {
+      "checker": {
+        "speed": 4,
+        "steal": 2,
+        "from": 1
+      },
+      "lyfd": {
+        "speed": 5,
+        "steal": 3,
+        "from": 3
+      },
+      "yoober": {
+        "speed": 6,
+        "steal": 3,
+        "from": 5,
+        "cancelEvery": 3
+      }
+    },
+    "stars": {
+      "three": 10,
+      "two": 13
+    },
+    "turfBias": 4,
+    "hailBonus": 2
   }
 }

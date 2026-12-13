@@ -167,6 +167,22 @@ export class Audio {
     [60, 67, 72].forEach((m, i) => this.tone(m, now + i * 0.11, 0.8, 0.05, 'sine', this.sfx));
   }
 
+  /** Two flat square-wave beeps: an old cab leaning on the horn. */
+  honk() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    this.tone(55, now, 0.16, 0.035, 'square', this.sfx, 0.004);
+    this.tone(58, now, 0.16, 0.025, 'square', this.sfx, 0.004);
+    this.tone(55, now + 0.2, 0.3, 0.035, 'square', this.sfx, 0.004);
+    this.tone(58, now + 0.2, 0.3, 0.025, 'square', this.sfx, 0.004);
+  }
+
+  /** A soft tick while a route is drawn. */
+  tick() {
+    if (!this.ctx || this.muted) return;
+    this.tone(84, this.ctx.currentTime, 0.05, 0.012, 'sine', this.sfx, 0.002);
+  }
+
   // ---------- ambient music: slow pentatonic pads with a sparse bell line ----------
   private startMusic() {
     const chords = [

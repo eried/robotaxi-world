@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseRows, distanceField, cellOf, nextStep, FieldCache } from '../../src/game/td/grid';
-import { makeRng } from '../../src/game/td/rng';
+import { parseRows, distanceField, cellOf, nextStep, FieldCache } from '../../src/game/turf/grid';
+import { makeRng } from '../../src/game/turf/rng';
 
 const rows = ['....', '.##.', '....'];
 describe('grid', () => {

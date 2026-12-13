@@ -306,3 +306,38 @@ Smaller: phone grid clipped by the nav (confirmed, it measured 81 px against 76 
 | Phone | 60 | 3.5 MB |
 
 **Next:** abilities (Surge, Boost, Semi drop), the city art kit, the globe campaign, then Santiago, Tokyo, San Francisco and Berlin.
+
+## Round 13: turf (full overhaul)
+
+**Why:** the user found the tower defense boring because it played itself.
+
+**Built:**
+- Turn-based route drawing. Every cell costs battery, and your lines are walls on the rivals' turn.
+- **Rivals:** Checker & Sons never reroutes and honks at you. Lyfd picks on vibes. Yoober chases surge fares and cancels every third round.
+- **Zones:** six of them, won with rider satisfaction. Riders left waiting walk off to the leading rival.
+- **Robovan:** unlocked by your first zone, carries groups.
+- **Rival cars:** procedural box models (old checker sedan with a roof sign, low black car with an app strip, pink hatchback with a moustache).
+- **HUD:** zone chips over the board, rival speech bubbles, car chips with battery, Undo and Drive.
+- The old tower defense core and tests are gone.
+
+**Bot bands** (`npm run sim`, 30 seeds):
+
+| Bot | Result |
+|---|---|
+| Idle | 0 wins, mostly a rival takes 3 zones |
+| Random | 0 wins |
+| Greedy | 26/30 wins, average round 10.4 |
+| Blocker | 24/30 wins, average round 9.8 (blocking is the route to three stars) |
+
+**Found while playing:**
+- Turning around on a rider undid the route. A U-turn now counts at riders and pins.
+- A target marker and pins drew off the board because a vector was shared between position and rotation.
+- Rider colours matched Lyfd pink and Checker yellow. Removed those.
+- Toasts and bubbles survived a restart. They are cleared now.
+
+**Tests:** 36 unit. The e2e plays a whole match by dragging routes. Both screens won (car in round 10 with 3 stars, phone in round 16) with 0 errors, and every dragged route matched.
+
+| Profile | fps avg | Load |
+|---|---|---|
+| Car | 50 | 3.8 MB |
+| Phone | 59 | 3.5 MB |

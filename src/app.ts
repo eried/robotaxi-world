@@ -78,7 +78,7 @@ export class App {
       h('div', { class: 'title__logo' },
         h('div', { class: 'title__kicker' }, 'A fan-made robotaxi game'),
         h('div', { class: 'title__name' }, 'Robotaxi', h('br'), 'World'),
-        h('div', { class: 'title__tag' }, best ? `Oslo: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)}. Best fares ${best.bestFares}.` : 'Riders want rides. Rivals want your riders. Start in Oslo.'),
+        h('div', { class: 'title__tag' }, best ? `Oslo: ${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)}.` : 'Draw routes. Block the old cabs. Take Oslo.'),
       ),
       h('div', { class: 'title__actions' },
         play,
@@ -140,20 +140,9 @@ export class App {
 
   // ======================================================== input
   private bindInput() {
-    let down = { x: 0, y: 0, t: 0, id: -1 };
     const c = this.canvas;
-    c.addEventListener('pointerdown', (e) => {
-      down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-      this.audio.start();
-    });
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== down.id) return;
-      down.id = -1;
-      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-      if (moved < 14 && performance.now() - down.t < 700 && this.city) this.city.tap(e.clientX, e.clientY);
-    };
-    c.addEventListener('pointerup', up);
-    c.addEventListener('pointercancel', () => { down.id = -1; });
+    // the city controller handles drawing; here a touch only wakes the audio
+    c.addEventListener('pointerdown', () => this.audio.start());
     c.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
 
     window.addEventListener('keydown', (e) => {
@@ -170,7 +159,7 @@ export class App {
       if (this.mode === 'city' && this.city) {
         if (k === 'Tab') return; // native focus moves through HUD buttons
         // held keys repeat only for cursor movement, never for buying, starting or pausing
-        if (e.repeat && !k.startsWith('Arrow')) { if (k === ' ' || k === 'b' || k === 'B') e.preventDefault(); return; }
+        if (e.repeat && !k.startsWith('Arrow') && k !== 'Backspace') { if (k === ' ' || k === 'Enter') e.preventDefault(); return; }
         if (this.city.key(k)) e.preventDefault();
       }
     });
@@ -183,7 +172,7 @@ export class App {
     list[this.focusIndex].focus();
   }
 
-  // gamepad: d-pad or stick moves the cursor, A taps, X starts the wave, Y buys a cab, Start pauses, B backs out
+  // gamepad: d-pad or stick draws the route, A drives, B undoes, X switches car, RT speeds up playback, Start pauses
   private pad = { stickT: 0, buttons: [] as boolean[] };
   private pollGamepad(dt: number) {
     const gp = navigator.getGamepads?.().find((g) => g && g.connected);
@@ -196,12 +185,12 @@ export class App {
     const overlay = !!document.querySelector('.cscreen, .sheet');
     if (city && !overlay) {
       let dx = 0, dy = 0;
-      if (Math.hypot(lx, ly) > 0.6 && this.pad.stickT <= 0) { this.pad.stickT = 0.18; dx = Math.abs(lx) > Math.abs(ly) ? Math.sign(lx) : 0; dy = dx ? 0 : Math.sign(ly); }
+      if (Math.hypot(lx, ly) > 0.6 && this.pad.stickT <= 0) { this.pad.stickT = 0.16; dx = Math.abs(lx) > Math.abs(ly) ? Math.sign(lx) : 0; dy = dx ? 0 : Math.sign(ly); }
       if (edge(14)) dx = -1; if (edge(15)) dx = 1; if (edge(12)) dy = -1; if (edge(13)) dy = 1;
-      if (dx || dy) city.moveCursor(dx, dy);
-      if (edge(0)) city.tapCursor();
-      if (edge(2)) city.key(' ');
-      if (edge(3)) city.key('b');
+      if (dx || dy) city.step(dx, dy);
+      if (edge(0)) city.drive();
+      if (edge(1)) city.undo();
+      if (edge(2)) city.nextCar();
       city.setFastForward(!!pressed[7]);
     } else {
       if (edge(12) || edge(14)) this.moveFocus(-1);
@@ -213,7 +202,7 @@ export class App {
       }
     }
     if (edge(9) && city) city.key('Escape');
-    if (edge(1)) { if (city) city.key('Escape'); else if (this.title.querySelector('.title__credits')) this.showTitle(); }
+    if (edge(1) && !city && this.title.querySelector('.title__credits')) this.showTitle();
     this.pad.buttons = pressed;
   }
 

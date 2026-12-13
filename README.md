@@ -1,6 +1,6 @@
 # Robotaxi World
 
-Tower defense where the attackers want a ride. Riders pour out of the station, the harbour and the park. You put chargers down, your cabs pick people up inside the charger rings, and rival fleets try to steal whoever waits too long. Lose all your trust and Oslo is done with you.
+A turn-based route game for robotaxis. Drag a route from your car through a rider and on to their pin. Your line costs battery, and for the rivals' turn it is a wall: the old yellow cab honks at it, the parody ride apps have to drive around it. Happy riders raise your satisfaction in their zone. Win 4 of Oslo's 6 zones before round 18, and don't let one rival take 3.
 
 Fan-made concept. Not affiliated with Tesla.
 
@@ -25,18 +25,21 @@ The build uses relative paths, so `dist/` runs from any folder: GitHub Pages, a 
 
 | Input | Action |
 | --- | --- |
-| Touch / mouse | Tap an empty pad to build a charger · tap a rider to send a cab now (pays more) · tap a road to send the gold cab there |
-| Keyboard | Arrows move the cursor · Enter taps it · Space starts the wave · B buys a cab · Esc pauses · M mutes |
-| Gamepad | Stick or D-pad moves the cursor · A taps · X starts the wave · Y buys a cab · hold RT to fast-forward the break · Start pauses |
+| Touch / mouse | Drag from a car to draw its route; drag back to undo a step; grab the line to keep drawing from there · tap a car chip to switch car · Drive ends your turn |
+| Keyboard | Arrows draw · Backspace undoes · C switches car · Enter drives · F speeds up the playback · Esc pauses · M mutes |
+| Gamepad | Stick or D-pad draws · A drives · B undoes · X switches car · hold RT to speed up · Start pauses |
 
 ## How it plays
 
-- **Chargers are the towers.** A cab only sees riders within 3 blocks of a charger. Each charger has 2 stalls.
-- **Riders are the waves.** Five waves per city. They wait with a ring that drains. Groups wait longer and pay more.
-- **Rivals.** Old Yellow is slow and goes for riders who have waited too long. Kerbside parks on your charger curbs so you can't pick up there. Each rider a rival takes costs 1 trust.
-- **Batteries.** Cabs won't take a ride they can't finish. One that runs flat anyway costs you trust.
-- **The gold cab** is yours to drive: tap a road and it goes there and grabs whoever is waiting nearby.
-- **Stars.** Finish for one. Beat the greedy bot's fares for two. Also keep trust at 15 and nobody flat for three.
+- **Your turn.** Each car draws one route. Every street cell costs 1 battery. Drive through a rider to pick them up, then over their pin (same colour) to drop them off. Turning around on a rider or pin is a U-turn, anywhere else it is an undo.
+- **Battery.** It refills a bit every round. End a route on a lit charger to fill it up. You start with the depot charger; every zone you win lights its own.
+- **Their turn.** Your lines and cars are walls until your next turn. Dashed lines show where each rival is heading, so draw across them.
+  - **Checker & Sons** (cash only since 1971) is slow and never reroutes. It honks at your line and waits.
+  - **Lyfd** (moustache on the grille) picks its rider on vibes and drives around you.
+  - **Yoober** (your driver is 2 min away) goes for the best-paying rider and cancels every third round.
+- **Zones.** Deliveries raise your satisfaction where the rider was picked up. Rivals score when they grab someone. A rider who waits 3 rounds walks off and hails whichever rival runs that street. A zone flips at 9 satisfaction with a lead of 2.
+- **Robovan.** Your first zone unlocks it. Six seats, so it takes groups.
+- **Stars.** Win for one, by round 13 for two, by round 10 for three.
 
 Santiago, Tokyo, San Francisco and Berlin come after Oslo.
 
@@ -44,11 +47,12 @@ Santiago, Tokyo, San Francisco and Berlin come after Oslo.
 
 | Path | What |
 | --- | --- |
-| `src/game/td/` | The match as pure functions: grid, BFS paths, cabs, rivals, waves, stars, bots |
-| `src/game/td/recipes/` | One JSON board per city (`osl.json`) |
-| `src/game/balance.json` | Every balance number (`td`) |
-| `src/city/` | CityMode: runs the match, routes taps, keys and gamepad |
-| `src/render/` | three.js scene: globe, the city board, diorama camera, tilt-shift |
+| `src/game/turf/` | The match as pure functions: grid, paths, rounds, rivals, zones, bots |
+| `src/game/turf/recipes/` | One JSON board per city (`osl.json`): streets, zones, chargers, rival homes |
+| `src/game/turf/brand.ts` | The parody fleets: names, colours and what their drivers say |
+| `src/game/balance.json` | Every balance number (`turf`) |
+| `src/city/` | CityMode: drawing input, round playback, sounds, result |
+| `src/render/` | three.js scene: globe, the city board, the rival cars, diorama camera, tilt-shift |
 | `src/ui/`, `src/app.ts` | HUD, title, credits, saving |
 | `src/audio/audio.ts` | Synthesised music and sound |
 | `assets/` | Models (`assets/models/<name>.glb`, loaded by name, replaceable), HDRI, land data |
@@ -57,13 +61,13 @@ Santiago, Tokyo, San Francisco and Berlin come after Oslo.
 ## Tests
 
 ```bash
-npm test                 # Vitest: match rules, cabs, rivals, input, camera fit, bot bands
-npm run sim              # idle, random and greedy bots on 5 seeds
-npm run test:e2e         # Playwright: build a charger and play wave 1 at 1920x1200 and 390x844 (needs npm run build)
+npm test                 # Vitest: rules, rivals, drawing, camera fit, balance bands
+npm run sim              # idle, random, greedy and blocker bots on 10 seeds
+npm run test:e2e         # Playwright: plays a whole Oslo match by dragging routes, 1920x1200 and 390x844 (needs npm run build)
 npm run licences         # every file in assets/ must have a row in CREDITS.md
 ```
 
-The bands are the balance contract: the idle bot loses by wave 3, the random bot loses before the end, the greedy bot wins every seed. Tune `balance.json` and the recipe waves, not the bands.
+The bands are the balance contract: doing nothing and scribbling both lose, the greedy bot wins most seeds with rounds to spare, and the blocking bot wins faster than the greedy one. Tune `balance.json`, not the bands.
 
 ## Quality tiers
 
