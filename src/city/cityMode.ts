@@ -89,7 +89,7 @@ export class CityMode {
     });
     this.reset();
     this.reframe();
-    requestAnimationFrame(() => this.reframe());
+    requestAnimationFrame(() => { if (this.deps.scene.city?.view === this.view) this.reframe(); });
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onHidden);
     window.addEventListener('blur', this.onBlur);
@@ -108,6 +108,7 @@ export class CityMode {
     this.timers.forEach(clearTimeout);
     this.timers = [];
     this.hud.clearTransient();
+    this.view.resetMotion();
     this.s = newMatch(this.ctx, (Math.random() * 2 ** 31) >>> 0);
     this.play = null;
     this.done = false;
@@ -427,14 +428,18 @@ export class CityMode {
     if (!car) return '';
     if (route.length < 2) return `Drag from your ${car.kind === 'van' ? 'Robovan' : 'Cybercab'}. Battery ${car.battery}.`;
     const plugs = new Set(chargers(this.s, this.ctx));
-    const first = new Map<Cell, number>();
-    route.forEach((c, i) => { if (!first.has(c)) first.set(c, i); });
+    // replay the route the way playRound does: from step 1, dropping before picking, within the seats
     let drops = 0, picks = 0;
-    for (const r of this.s.riders) {
-      if (r.state === 'aboard' && r.car === car.id && route.slice(1).includes(r.dest)) drops++;
-      if (r.state === 'waiting' && first.has(r.at)) {
-        picks++;
-        if (route.slice(first.get(r.at)! + 1).includes(r.dest)) drops++;
+    const aboard = this.s.riders.filter((r) => r.state === 'aboard' && r.car === car.id);
+    const waitingAt = this.s.riders.filter((r) => r.state === 'waiting');
+    const taken = new Set<number>();
+    for (const cell of route.slice(1)) {
+      for (let i = aboard.length - 1; i >= 0; i--) if (aboard[i].dest === cell) { drops++; aboard.splice(i, 1); }
+      for (const r of waitingAt) {
+        if (r.at !== cell || taken.has(r.id)) continue;
+        const used = aboard.reduce((n, x) => n + (x.group ? 3 : 1), 0);
+        if (used + (r.group ? 3 : 1) > car.seats) continue;
+        taken.add(r.id); picks++; aboard.push(r);
       }
     }
     const end = plugs.has(route[route.length - 1]) ? ' Ends on a charger.' : '';

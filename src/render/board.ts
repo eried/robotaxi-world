@@ -186,6 +186,9 @@ export class BoardView {
     this.local.add(this.select);
   }
 
+  /** Forget car headings: ids start again at 1 after a restart. */
+  resetMotion() { this.heading.clear(); this.last.clear(); }
+
   get width() { return this.map.w; }
   get height() { return this.map.h; }
 
