@@ -136,6 +136,7 @@ function cardScreen(i: number) {
     <p class="gag">${level.gag}</p>
     <div class="rules">${kinds.map((k) => `<div class="rule"><span data-icon="${k}"></span><div><b>${NAMES[k]}.</b> ${RULES[k]}</div></div>`).join('')}</div>
     ${first ? '<p>Tap a Cybercab, then tap the street to drop flags. Get back to the gold and the loop is mine, riders included. Old cabs that touch my trail cut it.</p>' : ''}
+    <p>Serve ${B.roadster.riders} riders in one loop and a silver Roadster turns up, once per level. It hops over buildings when the streets go the long way, ${B.roadster.hops} times.</p>
     <p><b>First to ${level.target} riders wins.</b> Riders who wait too long walk off, and that counts for the old cabs. So does every cut.</p>
     <div class="row"><button class="btn" id="drive" autofocus>Drive</button><button class="btn btn--plain" id="levels">Levels</button></div>
   </div>`);
@@ -282,7 +283,11 @@ function tapBoard(p: Pt) {
   for (const c of s.cabs) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < best) { best = d; near = c.id; } }
   if (ui.selected >= 0) {
     // tapping the selected cab again means done; keep that target tight so a flag right next to it still lands
-    if (dist(ui.selected) < Math.max(0.5, 10 / view.cs)) return select(ui.selected);
+    if (dist(ui.selected) < Math.max(0.5, 10 / view.cs)) {
+      // with flags down, tapping the cab means "and back here", which is how a loop closes
+      if (flags.length) addFlag(p);
+      return finish();
+    }
     // before the first flag a tap on another cab switches to it; after that every tap is a flag
     if (!flags.length && near >= 0 && near !== ui.selected && best < reach) return select(near);
     return addFlag(p);
@@ -348,6 +353,16 @@ function events() {
         view.pop(e.cab);
         setTimeout(() => view.float(e.x, e.y, 'New cab', '#1d8f78'), 400);
         if (!attract) audio.pop();
+        break;
+      case 'roadster':
+        view.pop(e.cab);
+        view.float(e.x, e.y, 'Roadster!', '#4f7fae', true);
+        setTimeout(() => view.bubble(e.x, e.y, `${B.roadster.hops} hops over the roofs. Use them well.`), 500);
+        if (!attract) audio.roadster();
+        break;
+      case 'fly':
+        view.float(e.x, e.y, e.hops ? `Hop! ${e.hops} left` : 'Last hop!', '#4f7fae');
+        if (!attract) audio.fly();
         break;
       case 'flag':
         if (!attract) audio.flag(0);

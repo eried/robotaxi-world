@@ -15,7 +15,7 @@ function wheels(c: Ctx, L: number, W: number, seed: number, three = false) {
 function outline(c: Ctx, cs: number) { c.lineWidth = lw(cs); c.strokeStyle = INK; c.stroke(); }
 
 /** Draws a car centred on (0,0) facing +x. len is the car length in pixels. */
-export function car(c: Ctx, kind: Kind | 'cab', cs: number, seed: number, opts: { limp?: boolean; light?: boolean } = {}) {
+export function car(c: Ctx, kind: Kind | 'cab' | 'roadster', cs: number, seed: number, opts: { limp?: boolean; light?: boolean } = {}) {
   const L = cs * 1.12, W = cs * 0.66;
   switch (kind) {
     case 'cab': {
@@ -23,7 +23,8 @@ export function car(c: Ctx, kind: Kind | 'cab', cs: number, seed: number, opts: 
       wheels(c, L, W * 0.98, seed);
       c.beginPath();
       blob(c, [[-L * 0.5, -W * 0.44], [L * 0.2, -W * 0.5], [L * 0.5, -W * 0.3], [L * 0.52, W * 0.3], [L * 0.2, W * 0.5], [-L * 0.5, W * 0.44]], seed, 0.6);
-      c.fillStyle = opts.limp ? '#c9ccd3' : '#e8ebef'; c.fill(); outline(c, cs);
+      c.fillStyle = opts.limp ? '#bfae86' : '#e6c46c'; c.fill(); outline(c, cs);
+      c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); box(c, -L * 0.42, -W * 0.4, L * 0.5, W * 0.1, seed + 8, 0.3); c.fill();
       c.beginPath();
       blob(c, [[-L * 0.3, -W * 0.33], [L * 0.16, -W * 0.36], [L * 0.32, -W * 0.2], [L * 0.32, W * 0.2], [L * 0.16, W * 0.36], [-L * 0.3, W * 0.33]], seed + 3, 0.5);
       c.fillStyle = '#3a4256'; c.fill();
@@ -33,6 +34,21 @@ export function car(c: Ctx, kind: Kind | 'cab', cs: number, seed: number, opts: 
       c.beginPath(); line(c, L * 0.5, -W * 0.24, L * 0.5, W * 0.24, seed + 6, 0.3); c.stroke();
       c.strokeStyle = '#e25a5a';
       c.beginPath(); line(c, -L * 0.49, -W * 0.34, -L * 0.49, W * 0.34, seed + 7, 0.3); c.stroke();
+      return;
+    }
+    case 'roadster': {
+      // the silver bonus car: long nose, short glass bubble set well back, two seats
+      wheels(c, L * 1.05, W * 0.95, seed);
+      c.beginPath();
+      blob(c, [[-L * 0.55, -W * 0.36], [-L * 0.2, -W * 0.48], [L * 0.3, -W * 0.42], [L * 0.6, -W * 0.14], [L * 0.6, W * 0.14], [L * 0.3, W * 0.42], [-L * 0.2, W * 0.48], [-L * 0.55, W * 0.36]], seed, 0.6);
+      c.fillStyle = opts.limp ? '#a9adb5' : '#d4d8de'; c.fill(); outline(c, cs);
+      c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = Math.max(1, cs * 0.04);
+      c.beginPath(); line(c, L * 0.05, -W * 0.3, L * 0.45, -W * 0.12, seed + 4, 0.3); c.stroke();
+      c.beginPath();
+      blob(c, [[-L * 0.38, -W * 0.28], [-L * 0.02, -W * 0.32], [L * 0.08, 0], [-L * 0.02, W * 0.32], [-L * 0.38, W * 0.28]], seed + 3, 0.4);
+      c.fillStyle = '#2b3346'; c.fill();
+      c.fillStyle = '#e25a5a';
+      for (const y of [-W * 0.3, W * 0.3]) c.fillRect(-L * 0.56, y - W * 0.06, L * 0.05, W * 0.12);
       return;
     }
     case 'yellow': {

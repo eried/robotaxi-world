@@ -193,6 +193,10 @@ export class Audio {
     });
   }
   towed() { this.play((t, b) => [0, 0.25, 0.5, 0.8].forEach((k, i) => this.tone(t + k, midi(60 - i * 2), i === 3 ? 0.7 : 0.24, 'sawtooth', 0.12, b, i === 3 ? midi(52) : undefined, 1200))); }
+  /** take-off: a rising whoosh and a little engine chirp */
+  fly() { this.play((t, b) => { this.noise(t, 0.5, 0.3, b, 'bandpass', 900, 1.2); this.tone(t, 220, 0.45, 'sawtooth', 0.08, b, 880, 2000); this.tone(t + 0.3, 660, 0.15, 'triangle', 0.12, b, 990); }); }
+  /** the Roadster turns up: a short fanfare */
+  roadster() { this.play((t, b) => [0, 4, 7, 12, 16].forEach((n, k) => this.tone(t + k * 0.07, midi(72 + n), k === 4 ? 0.4 : 0.1, 'square', 0.09, b, undefined, 3500))); }
   pop() { this.play((t, b) => { this.tone(t, 300, 0.12, 'sine', 0.3, b, 1200); this.tone(t + 0.1, midi(84), 0.2, 'triangle', 0.15, b); }); }
   stolen() { this.play((t, b) => { this.tone(t, midi(64), 0.1, 'square', 0.07, b, undefined, 1500); this.tone(t + 0.1, midi(59), 0.18, 'square', 0.07, b, undefined, 1500); }); }
   polite() { this.play((t, b) => [0, 0.12].forEach((k, i) => this.tone(t + k, midi(79 - i * 5), 0.16, 'sine', 0.15, b))); }

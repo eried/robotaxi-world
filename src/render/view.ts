@@ -34,6 +34,7 @@ export class View {
   private bits: Bit[] = [];
   private puffs: Puff[] = [];
   private bounce = new Map<number, number>();
+  private lift = new Map<number, number>();
   private appear = new Map<number, number>();
   private rivalAng = new Map<number, number>();
   private puffClock = new Map<number, number>();
@@ -62,7 +63,7 @@ export class View {
 
   reset() {
     this.floats = []; this.bubbles = []; this.bits = []; this.puffs = [];
-    this.bounce.clear(); this.appear.clear(); this.rivalAng.clear(); this.puffClock.clear();
+    this.bounce.clear(); this.lift.clear(); this.appear.clear(); this.rivalAng.clear(); this.puffClock.clear();
   }
 
   // ---------- things the game tells the view about ----------
@@ -159,7 +160,16 @@ export class View {
       ctx.setLineDash([cs * 0.08, cs * 0.22]);
       ctx.lineWidth = Math.max(2, cs * 0.1);
       ctx.strokeStyle = c.id === ui.selected ? INK : 'rgba(43,42,53,.55)';
-      ctx.beginPath(); ctx.moveTo(c.x * cs, c.y * cs); c.path.forEach((p) => ctx.lineTo(p.x * cs, p.y * cs)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(c.x * cs, c.y * cs);
+      let px = c.x, py = c.y;
+      for (const p of c.path) {
+        if (p.fly) { // a hop: an arc bowing up the screen
+          const mx = (px + p.x) / 2, my = (py + p.y) / 2, d = Math.hypot(p.x - px, p.y - py);
+          ctx.quadraticCurveTo((mx - d * 0.18) * cs, (my - d * 0.18) * cs, p.x * cs, p.y * cs);
+        } else ctx.lineTo(p.x * cs, p.y * cs);
+        px = p.x; py = p.y;
+      }
+      ctx.stroke();
       ctx.setLineDash([]);
     }
 
@@ -253,11 +263,17 @@ export class View {
     ctx.stroke();
   }
 
-  private carAt(kind: Kind | 'cab', x: number, y: number, a: number, sc: number, seed: number, opts: { limp?: boolean; light?: boolean } = {}) {
+  private carAt(kind: Kind | 'cab' | 'roadster', x: number, y: number, a: number, sc: number, seed: number, opts: { limp?: boolean; light?: boolean; lift?: number } = {}) {
     const { ctx, cs } = this;
+    const lift = opts.lift ?? 0;
+    if (lift > 0) { // in the air: a small shadow left on the ground, the car drawn up and bigger
+      ctx.fillStyle = 'rgba(43,42,53,.22)';
+      ctx.beginPath(); ctx.ellipse(x + cs * 0.15, y + cs * 0.2, cs * 0.45 * (1 - lift * 0.3), cs * 0.28 * (1 - lift * 0.3), a, 0, 7); ctx.fill();
+      x -= cs * 0.55 * lift; y -= cs * 0.55 * lift; sc *= 1 + lift * 0.3;
+    }
     ctx.save();
     ctx.translate(x, y); ctx.rotate(a); ctx.scale(sc, 1 / Math.max(0.85, sc));
-    ctx.fillStyle = 'rgba(43,42,53,.2)'; ctx.beginPath(); ctx.ellipse(cs * 0.06, cs * 0.1, cs * 0.52, cs * 0.34, 0, 0, 7); ctx.fill();
+    if (!lift) { ctx.fillStyle = 'rgba(43,42,53,.2)'; ctx.beginPath(); ctx.ellipse(cs * 0.06, cs * 0.1, cs * 0.52, cs * 0.34, 0, 0, 7); ctx.fill(); }
     car(ctx, kind, cs, seed, opts);
     ctx.restore();
   }
@@ -274,7 +290,19 @@ export class View {
       ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, cs * 0.06);
       ctx.beginPath(); circle(ctx, x, y, cs * (1.05 + Math.sin(now * 9) * 0.08), seedF + c.id + 3, 1.4); ctx.stroke();
     }
-    this.carAt('cab', x, y, c.heading, sc, c.id * 17 + seedF, { limp: c.limp, light: sel });
+    // ease the lift in and out so take-off and landing read as a hop
+    let lift = this.lift.get(c.id) ?? 0;
+    lift += (c.air ? 1 : -1) * dt * 4; lift = Math.max(0, Math.min(1, lift));
+    this.lift.set(c.id, lift);
+    const bob = lift ? Math.sin(now * 8) * 0.06 * lift : 0;
+    this.carAt(c.roadster ? 'roadster' : 'cab', x, y, c.heading, sc, c.id * 17 + seedF, { limp: c.limp, light: sel, lift: lift + bob });
+    if (c.roadster && c.hops > 0) { // hops left, as little wing marks behind the car
+      ctx.fillStyle = '#7fb7e0'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+      for (let k = 0; k < c.hops; k++) {
+        const px = x - Math.cos(c.heading) * cs * (0.75 + k * 0.3), py = y - Math.sin(c.heading) * cs * (0.75 + k * 0.3);
+        ctx.beginPath(); circle(ctx, px, py, cs * 0.1, k + seedF, 0.5); ctx.fill(); ctx.stroke();
+      }
+    }
     if (c.limp) { // a little spiral of smoke
       ctx.strokeStyle = 'rgba(43,42,53,.6)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(x - cs * 0.1, y - cs * 0.55 - Math.sin(now * 6) * cs * 0.05, cs * 0.15, 0, Math.PI * 1.6); ctx.stroke();
@@ -405,7 +433,7 @@ export class View {
   }
 
   /** A small car doodle for HUD icons and menus. */
-  static icon(kind: Kind | 'cab', size: number, seed = 1): HTMLCanvasElement {
+  static icon(kind: Kind | 'cab' | 'roadster', size: number, seed = 1): HTMLCanvasElement {
     const c = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = c.height = Math.round(size * dpr);
     c.style.width = c.style.height = `${size}px`;

@@ -15,10 +15,12 @@ export interface Level {
   seed: number; target: number; timeLimit: number; stars: number[];
   home: number[]; cabs: number[][]; rivals: RivalDef[];
 }
-export interface Waypoint extends Pt { flag?: boolean }
+export interface Waypoint extends Pt { flag?: boolean; fly?: boolean }
 export interface Cab {
   id: number; x: number; y: number; heading: number; path: Waypoint[];
   battery: number; trail: number[]; limp: boolean; immune: number; cell: number;
+  /** the silver bonus car: hops left to fly straight over buildings, and whether it is in the air */
+  roadster: boolean; hops: number; air: boolean;
 }
 export interface Rival {
   id: number; kind: Kind; x: number; y: number; nx: number; ny: number; t: number;
@@ -31,6 +33,8 @@ export type Ev =
   | { type: 'cut'; cab: number; rival: number; kind: Kind; x: number; y: number }
   | { type: 'towed'; cab: number; x: number; y: number }
   | { type: 'pop'; cab: number; x: number; y: number }
+  | { type: 'roadster'; cab: number; x: number; y: number }
+  | { type: 'fly'; cab: number; x: number; y: number; hops: number }
   | { type: 'flag'; cab: number; x: number; y: number }
   | { type: 'polite'; rival: number; x: number; y: number }
   | { type: 'rivalLand'; rival: number; cells: number; riders: number; x: number; y: number }
@@ -45,7 +49,7 @@ export interface State {
   cabs: Cab[]; rivals: Rival[]; riders: Rider[];
   served: number; stolen: number; sincePop: number; nextId: number;
   /** how the old cabs got their riders: taken off the street, walked off waiting, or handed over by a cut */
-  taken: number; walked: number; cutLost: number;
+  taken: number; walked: number; cutLost: number; roadsters: number;
   phase: 'play' | 'won' | 'lost'; why?: LoseWhy; events: Ev[];
 }
 
@@ -65,7 +69,7 @@ export function newGame(level: Level, seed = level.seed): State {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) owned[y * w + x] = 1;
   const s: State = {
     level, map, w, h, tick: 0, rng: seed >>> 0 || 1, owned, rivalLand: new Uint8Array(n), trail: new Int16Array(n).fill(-1),
-    cabs: [], rivals: [], riders: [], served: 0, stolen: 0, taken: 0, walked: 0, cutLost: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
+    cabs: [], rivals: [], riders: [], served: 0, stolen: 0, taken: 0, walked: 0, cutLost: 0, roadsters: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
   };
   for (const [x, y] of level.cabs) addCab(s, x + 0.5, y + 0.5);
   for (const d of level.rivals) {
@@ -87,7 +91,7 @@ const towards = (a: number[], b: number[]) => (b[0] > a[0] ? 0 : b[0] < a[0] ? 2
 function addCab(s: State, x: number, y: number): Cab {
   const c: Cab = {
     id: s.nextId++, x, y, heading: -Math.PI / 2, path: [], battery: B.cab.battery,
-    trail: [], limp: false, immune: 0, cell: Math.floor(y) * s.w + Math.floor(x),
+    trail: [], limp: false, immune: 0, cell: Math.floor(y) * s.w + Math.floor(x), roadster: false, hops: 0, air: false,
   };
   s.cabs.push(c);
   return c;
@@ -99,12 +103,37 @@ const streetNear = (s: State, x: number, y: number) => {
   return nearest(s.w, s.h, cy * s.w + cx, (i) => !s.map.blocked[i]);
 };
 
+/** How far the streets take me: through each cell centre in turn. */
+function roadLength(s: State, from: Pt, cells: number[]) {
+  let len = 0, p = from;
+  for (const i of cells) { const q = center(s, i); len += Math.hypot(q.x - p.x, q.y - p.y); p = q; }
+  return len;
+}
+
+/** True when a straight line between two points passes over at least one building. */
+function overBuildings(s: State, a: Pt, b: Pt) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 3);
+  for (let k = 1; k < n; k++) {
+    const x = Math.floor(a.x + ((b.x - a.x) * k) / n), y = Math.floor(a.y + ((b.y - a.y) * k) / n);
+    if (s.map.blocked[y * s.w + x]) return true;
+  }
+  return false;
+}
+
 /** Plans a route from a cell through each goal cell in turn. Each goal is a flag. */
-function plan(s: State, from: Pt, fromCell: number, goals: number[]): Waypoint[] {
+function plan(s: State, from: Pt, fromCell: number, goals: number[], hops = 0): Waypoint[] {
   const out: Waypoint[] = [];
   let pos = from, cell = fromCell;
   for (const goal of goals) {
     const cells = findPath(s.w, s.h, s.map.blocked, cell, goal);
+    // a Roadster with hops left flies straight when the streets would take it the long way round
+    const g = center(s, goal), straight = Math.hypot(g.x - pos.x, g.y - pos.y);
+    if (hops > 0 && straight > 2 && overBuildings(s, pos, g) && (!cells || roadLength(s, pos, cells) >= straight + B.roadster.saves)) {
+      out.push({ ...g, flag: true, fly: true });
+      hops--;
+      pos = g; cell = goal;
+      continue;
+    }
     if (!cells) break;
     const seg: Waypoint[] = smooth(s.w, s.h, s.map.blocked, pos, cells.map((i) => center(s, i)));
     if (!seg.length) continue;
@@ -120,7 +149,8 @@ function plan(s: State, from: Pt, fromCell: number, goals: number[]): Waypoint[]
 export function command(s: State, cabId: number, pts: Pt[]) {
   const c = s.cabs.find((k) => k.id === cabId);
   if (!c || s.phase !== 'play') return;
-  c.path = plan(s, { x: c.x, y: c.y }, c.cell, pts.map((p) => streetNear(s, p.x, p.y)));
+  if (c.air) return; // no new orders mid-air; it lands first
+  c.path = plan(s, { x: c.x, y: c.y }, c.cell, pts.map((p) => streetNear(s, p.x, p.y)), c.roadster && !c.limp ? c.hops : 0);
 }
 
 /** Snaps a board point to the street cell a command would use (for drawing flags where they'll land). */
@@ -184,9 +214,18 @@ function stepCab(s: State, c: Cab) {
   c.immune = Math.max(0, c.immune - DT);
   if (c.path.length) {
     const t = c.path[0], dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy);
-    const sp = B.cab.speed * DT * (c.limp ? B.cab.limpSpeed : 1);
+    if (t.fly && !c.air) {
+      c.air = true;
+      c.hops = Math.max(0, c.hops - 1);
+      s.events.push({ type: 'fly', cab: c.id, x: c.x, y: c.y, hops: c.hops });
+    }
+    const sp = (c.air ? B.roadster.flySpeed : B.cab.speed) * DT * (c.limp ? B.cab.limpSpeed : 1);
     if (d <= sp) {
       c.x = t.x; c.y = t.y; c.path.shift();
+      if (t.fly) {
+        c.air = false;
+        if (c.limp && !c.path.length) c.path = plan(s, t, Math.floor(t.y) * s.w + Math.floor(t.x), [nearest(s.w, s.h, Math.floor(t.y) * s.w + Math.floor(t.x), (i) => !!s.owned[i] && !s.map.blocked[i])]);
+      }
       if (t.flag) s.events.push({ type: 'flag', cab: c.id, x: t.x, y: t.y });
     } else {
       const want = Math.atan2(dy, dx), diff = wrap(want - c.heading), mt = B.cab.turnRate * DT;
@@ -275,6 +314,14 @@ function capture(s: State, c: Cab) {
       const k = spot >= 0 ? addCab(s, (spot % s.w) + 0.5, Math.floor(spot / s.w) + 0.5) : addCab(s, c.x, c.y);
       s.events.push({ type: 'pop', cab: k.id, x: k.x, y: k.y });
     }
+  }
+  if (got.length >= B.roadster.riders && s.roadsters < B.roadster.perLevel) {
+    s.roadsters++;
+    const taken = new Set(s.cabs.map((k) => k.cell));
+    const spot = nearest(s.w, s.h, c.cell, (i) => i !== c.cell && !taken.has(i) && !!s.owned[i] && !s.map.blocked[i]);
+    const r = spot >= 0 ? addCab(s, (spot % s.w) + 0.5, Math.floor(spot / s.w) + 0.5) : addCab(s, c.x, c.y);
+    r.roadster = true; r.hops = B.roadster.hops;
+    s.events.push({ type: 'roadster', cab: r.id, x: r.x, y: r.y });
   }
   fillRiders(s);
   if (s.served >= s.level.target) end(s, 'won');
@@ -411,6 +458,7 @@ function cut(s: State, c: Cab, r: Rival) {
   if (s.stolen >= s.level.target) end(s, 'lost', 'race');
   if (c.battery <= 0) return tow(s, c);
   c.limp = true;
+  if (c.air) { c.path = c.path.slice(0, c.path.findIndex((w) => w.fly) + 1); return; } // land first, then limp home
   const home = nearest(s.w, s.h, c.cell, (i) => !!s.owned[i] && !s.map.blocked[i]);
   c.path = plan(s, { x: c.x, y: c.y }, c.cell, [home]);
 }
@@ -434,7 +482,7 @@ function hits(s: State) {
     for (const c of [...s.cabs]) {
       if (c.immune > 0 || s.phase !== 'play') continue;
       const onTrail = s.trail[occ] === c.id;
-      const onCab = !s.owned[c.cell] && Math.hypot(c.x - p.x, c.y - p.y) < B.rivals[r.kind].hit;
+      const onCab = !c.air && !s.owned[c.cell] && Math.hypot(c.x - p.x, c.y - p.y) < B.rivals[r.kind].hit;
       if (onTrail || onCab) cut(s, c, r);
     }
   }

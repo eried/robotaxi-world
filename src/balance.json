@@ -14,6 +14,13 @@
   "max": 6,
   "cutCost": 1
  },
+ "roadster": {
+  "riders": 3,
+  "perLevel": 1,
+  "hops": 3,
+  "flySpeed": 9,
+  "saves": 3
+ },
  "riders": {
   "onMap": 6,
   "patience": 35

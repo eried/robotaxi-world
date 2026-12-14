@@ -158,3 +158,58 @@ describe('determinism', () => {
     expect(play()).toBe(play());
   });
 });
+
+describe('roadster', () => {
+  // NY streets: columns x%6<2, rows y%5<2. From (0,12) to (12,0) the streets zigzag; the straight line crosses roofs
+  const withRoadster = () => {
+    const s = newGame(level({ rivals: [] }));
+    const c = s.cabs[0];
+    c.x = 0.5; c.y = 12.5; c.cell = 12 * s.w; c.roadster = true; c.hops = B.roadster.hops;
+    return { s, c };
+  };
+
+  it('flies straight over buildings, spending one hop, and lands on the street', () => {
+    const { s, c } = withRoadster();
+    command(s, c.id, [{ x: 12.5, y: 0.5 }]);
+    expect(c.path).toHaveLength(1);
+    expect(c.path[0].fly).toBe(true);
+    let flew = 0, overRoof = false;
+    for (let i = 0; i < 300 && c.path.length; i++) {
+      step(s);
+      if (c.air && s.map.blocked[c.cell]) overRoof = true;
+      flew += s.events.filter((e) => e.type === 'fly').length;
+    }
+    expect(flew).toBe(1);
+    expect(overRoof).toBe(true);
+    expect(c.hops).toBe(B.roadster.hops - 1);
+    expect(c.air).toBe(false);
+    expect(s.map.blocked[c.cell]).toBe(0);
+  });
+
+  it('drives the streets once its hops are gone, and plain Cybercabs never fly', () => {
+    const { s, c } = withRoadster();
+    c.hops = 0;
+    command(s, c.id, [{ x: 12.5, y: 0.5 }]);
+    expect(c.path.some((w) => w.fly)).toBe(false);
+    c.roadster = false; c.hops = 3; // a plain Cybercab, even with hops set, stays on the road
+    command(s, c.id, [{ x: 12.5, y: 0.5 }]);
+    expect(c.path.some((w) => w.fly)).toBe(false);
+  });
+
+  it('is earned by serving several riders in one loop, once per level', () => {
+    const s = newGame(level({ rivals: [] }));
+    const c = s.cabs[0];
+    // put riders inside a block I am about to close
+    s.riders = [0, 1, 2, 3].map((k) => ({ id: 100 + k, cell: 2 * s.w + 2 + k, born: 0 }));
+    for (let x = 2; x < 6; x++) s.owned[2 * s.w + x] = 0;
+    c.trail = [2 * s.w + 2, 2 * s.w + 3, 2 * s.w + 4, 2 * s.w + 5];
+    for (const i of c.trail) s.trail[i] = c.id;
+    c.x = 0.5; c.y = 0.5; c.cell = 0; s.owned[0] = 1;
+    c.cell = 1; // enter an owned cell next step to close the loop
+    c.x = 0.5; c.y = 0.5;
+    step(s);
+    const got = s.cabs.filter((k) => k.roadster);
+    expect(got).toHaveLength(1);
+    expect(got[0].hops).toBe(B.roadster.hops);
+  });
+});
