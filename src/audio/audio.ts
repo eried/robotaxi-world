@@ -297,9 +297,13 @@ export class Audio {
       const n = s.root - 24 + chord[0] + [0, chord[1], chord[2], 12, 10][Number(bn)];
       this.tone(t, midi(n), sd * len * 0.95, s.bassWave, 0.32, b, undefined, 700);
     }
+    // second pass: an offbeat bass arpeggio walks the chord
+    if (loop === 1 && i % 4 === 2) this.tone(t, midi(s.root - 12 + chord[0] + [0, chord[1], chord[2], chord[1]][(i >> 2) & 3]), sd * 1.5, 'triangle', 0.14, b, undefined, 1200);
+    // fourth pass: the lead's two-bar rest becomes a chord arpeggio in sixteenths, so it is a break, not a hole
+    if (loop === 3 && bar % 4 < 2 && i % 2 === 0) this.tone(t, midi(s.root + 12 + chord[0] + [0, chord[1], chord[2], 12][(i >> 1) & 3]), sd * 1.2, 'triangle', 0.06, b, undefined, 3000);
     if (at(s.stab)) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root + chord[0] + n), sd * 1.6, 'triangle', 0.07, b, undefined, 2200);
     const lead = s.lead[(bar % (s.lead.length / 16 | 0)) * 16 + i] ?? '.';
-    // the third time round the lead goes up an octave; the fourth it rests for two bars
+    // four passes: plain, harmonised, shifted an octave, then a two-bar arpeggio break
     if (lead !== '.' && lead !== '-' && !(loop === 3 && bar % 4 < 2)) {
       let len = 1;
       const li = (bar % (s.lead.length / 16 | 0)) * 16 + i;
@@ -308,8 +312,13 @@ export class Audio {
       const base = s.root + 12 + s.scale[deg % s.scale.length] + 12 * Math.floor(deg / s.scale.length);
       const bright = s.leadVoice === 'whistle' || s.leadVoice === 'chip' || s.leadVoice === 'pluck';
       // the third time round: up an octave if it stays sweet, or, for leads already bright, down one for a darker pass
-      const n = loop !== 2 ? base : !bright && base + 12 <= 84 ? base + 12 : bright && base - 12 >= s.root ? base - 12 : base; // the third time round, up an octave if it stays sweet
+      const n = loop !== 2 ? base : !bright && base + 12 <= 84 ? base + 12 : bright && base - 12 >= s.root ? base - 12 : base;
       this.leadNote(s, t, midi(n), sd * len);
+      // second pass: a quiet harmony a third above, in the scale, so it never clashes
+      if (loop === 1) {
+        const h = deg + 2, hn = s.root + 12 + s.scale[h % s.scale.length] + 12 * Math.floor(h / s.scale.length);
+        if (hn <= 86) this.tone(t, midi(hn), sd * len * 0.9, 'triangle', 0.045, b, undefined, 2600);
+      }
     }
   }
 
