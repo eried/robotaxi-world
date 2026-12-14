@@ -1178,7 +1178,7 @@
    "name": "Oslo 1",
    "gag": "The trams have run on these rails since before cars. They do not plan to stop now.",
    "seed": 20251,
-   "target": 10,
+   "target": 8,
    "timeLimit": 300,
    "stars": [
     3,
@@ -1235,7 +1235,7 @@
    "name": "Oslo 2",
    "gag": "A third line opened along the top. Nobody asked me.",
    "seed": 20352,
-   "target": 12,
+   "target": 14,
    "timeLimit": 300,
    "stars": [
     4,
@@ -1373,9 +1373,9 @@
    "id": "oslo4",
    "city": "oslo",
    "name": "Oslo 4",
-   "gag": "Three lines at once. The trams do not take turns, and neither do I.",
+   "gag": "Every line at once. The trams do not take turns, and neither do I.",
    "seed": 20554,
-   "target": 12,
+   "target": 14,
    "timeLimit": 300,
    "stars": [
     4,
@@ -1434,6 +1434,19 @@
       [
        22,
        18
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       31,
+       17
+      ],
+      [
+       0,
+       17
       ]
      ]
     }
@@ -1924,7 +1937,7 @@
   },
   "tram": {
    "speed": 4.0,
-   "hit": 0.95,
+   "hit": 0.8,
    "steals": true
   }
  }

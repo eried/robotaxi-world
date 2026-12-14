@@ -79,8 +79,8 @@ for y in range(H):
         g[y][x] = '.'
 cities['mexico'] = {'name': 'Mexico City', 'rows': rows(g)}
 
-# Oslo: the fjord along the bottom, a harbour road on the shore, the opera house sloping into the water,
-# and two long straight tram streets (rows 8-9 across, columns 14-15 down) the trams run back and forth on.
+# Oslo: the fjord along the bottom, the opera house sloping into the water, and long straight streets
+# end to end (rows 0-1, 8-9, 17-18 across; columns 14-15, 22-23 down) for the trams to run on.
 g = blank()
 fill(g, 0, 19, 31, 21, '~')
 for y0 in (0, 8, 17):

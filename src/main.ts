@@ -94,7 +94,8 @@ function on(sel: string, fn: () => void) {
     if (t - lastPress.t < 350 && same) return;
     lastPress = { t, x: ev.clientX, y: ev.clientY }; audio.unlock(); audio.click(); fn(); }));
 }
-const unlocked = (i: number) => i === 0 || (save.stars[LEVELS[i - 1].id] ?? 0) > 0;
+// a level I already have stars on stays open, so a city added mid-tour never locks one I reached
+const unlocked = (i: number) => i === 0 || (save.stars[LEVELS[i - 1].id] ?? 0) > 0 || (save.stars[LEVELS[i].id] ?? 0) > 0;
 const starText = (n: number) => [1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}">★</i>`).join('');
 
 function titleScreen() {

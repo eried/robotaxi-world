@@ -36,6 +36,32 @@ describe('maps', () => {
 });
 
 describe('rival rules', () => {
+  it('trams: every route is two street ends on one straight line', () => {
+    for (const l of LEVELS) for (const r of l.rivals) if (r.kind === 'tram') {
+      const m = cityMap(l.city), [[ax, ay], [bx, by]] = r.route!;
+      expect(r.route!.length, l.id).toBe(2);
+      expect(ax === bx || ay === by, `${l.id} straight`).toBe(true);
+      for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++)
+        expect(m.blocked[y * m.w + x], `${l.id} rail at ${x},${y}`).toBe(0);
+    }
+  });
+
+  it('a tram runs end to end and back, straight through my land, and takes riders beside the rails', () => {
+    const oslo = LEVELS.find((l) => l.id === 'oslo1')!;
+    const s = newGame({ ...oslo, rivals: [{ kind: 'tram', route: [[0, 8], [31, 8]] }] });
+    const t = s.rivals[0];
+    for (let x = 10; x <= 12; x++) s.owned[cell(s, x, 8)] = 1; // my land across its line
+    s.riders = [{ id: 901, cell: cell(s, 20, 9), born: s.tick }, { id: 902, cell: cell(s, 20, 11), born: s.tick }];
+    let far = false, ys = new Set<number>();
+    for (let i = 0; i < 20 / DT && !(far && t.x === 0); i++) { step(s); ys.add(t.y); if (t.x === 31) far = true; }
+    expect(far).toBe(true);
+    expect(t.x).toBe(0);
+    expect([...ys]).toEqual([8]);
+    const ids = s.riders.map((r) => r.id);
+    expect(ids).not.toContain(901); // one lane beside the rails
+    expect(ids).toContain(902); // two lanes away is safe
+  });
+
   it('yellow cab turns right on the third crossing and never before', () => {
     const s = only({ kind: 'yellow', at: [13, 0], dir: 0, count: 0 });
     const r = s.rivals[0];

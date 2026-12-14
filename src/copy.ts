@@ -11,7 +11,7 @@ export const RULES: Record<Kind, string> = {
   tuktuk: 'Zigzags: right at one crossing, left at the next. Grabs anyone waiting on a crossing.',
   beetle: 'Drives straight until something is in the way, then straight back.',
   sedan: 'Drives its loop corner to corner and bows at every corner. A lap with no delay claims the block inside. My land in its way makes it wait, then go round.',
-  tram: 'Runs its rails end to end and back. Never steers, never stops, not even for my land. Anyone standing on the rails gets on.',
+  tram: 'Runs its rails end to end and back. Never steers, never stops, not even for my land. Anyone on the rails or the lane beside them gets on.',
 };
 
 const CUT: Record<Kind, string[]> = {

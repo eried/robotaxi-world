@@ -256,7 +256,8 @@ function stepCab(s: State, c: Cab) {
       if (t.flag) s.events.push({ type: 'flag', cab: c.id, x: t.x, y: t.y });
     } else {
       const want = Math.atan2(dy, dx), diff = wrap(want - c.heading), mt = B.cab.turnRate * DT;
-      c.heading = d < 1 ? want : c.heading + Math.max(-mt, Math.min(mt, diff));
+      // a sharp turn (a fresh route behind me, say) pivots on the spot: swinging wide puts the nose through a wall
+      c.heading = d < 1 || (!c.air && Math.abs(diff) > 1.0) ? want : c.heading + Math.max(-mt, Math.min(mt, diff));
       const k = Math.abs(diff) > 1.2 ? 0.45 : 1; // brake into sharp corners
       c.x = Math.min(s.w - 0.05, Math.max(0.05, c.x + Math.cos(c.heading) * sp * k));
       c.y = Math.min(s.h - 0.05, Math.max(0.05, c.y + Math.sin(c.heading) * sp * k));
@@ -457,9 +458,12 @@ function decide(s: State, r: Rival, px: number, py: number) {
         if (r.leg === 1) lap(s, r);
       }
       const next = r.route[r.leg];
-      r.dir = towards([r.x, r.y], next);
+      // after a skipped corner the next one can be diagonal: try along x, then along y, and never stare at a wall
+      const opts = [next[0] > r.x ? 0 : next[0] < r.x ? 2 : -1, next[1] > r.y ? 1 : next[1] < r.y ? 3 : -1].filter((d) => d >= 0);
+      r.dir = opts.find((d) => free(s, r.x + DX[d], r.y + DY[d])) ?? opts.find((d) => !s.map.blocked[(r.y + DY[d]) * s.w + r.x + DX[d]]) ?? opts[0] ?? r.dir;
       const nx = r.x + DX[r.dir], ny = r.y + DY[r.dir];
-      if (free(s, nx, ny)) { r.nx = nx; r.ny = ny; r.stuck = false; r.count = 0; }
+      if (s.map.blocked[ny * s.w + nx] || nx < 0 || ny < 0 || nx >= s.w || ny >= s.h) { r.stuck = false; r.count = 0; go(s, r, [0, 1, 3, 2]); }
+      else if (free(s, nx, ny)) { r.nx = nx; r.ny = ny; r.stuck = false; r.count = 0; }
       else if (s.owned[ny * s.w + nx] && !s.map.blocked[ny * s.w + nx] && ++r.count > 12) {
         // my land cut the timetable: it waits politely for a while (about 3 s), then gives up this corner and drives round
         r.leg = (r.leg + 1) % r.route.length; r.clean = false; r.stuck = false; r.count = 0;
@@ -541,7 +545,7 @@ function hits(s: State) {
     // old taxis pick up any rider they drive over (tuk-tuks are always full of tourists)
     // tuk-tuks only stop where they turn: a rider waiting on a crossing is theirs
     // a tram's doors open on both sides: riders a lane either side of the rails get on too
-    const wide = r.kind === 'tram' ? (r.dir % 2 === 0 ? [occ, occ - s.w, occ + s.w] : [occ, occ - 1, occ + 1]) : [occ];
+    const wide = r.kind === 'tram' ? (r.dir % 2 === 0 ? [occ, occ - s.w, occ + s.w] : [occ, r.x > 0 ? occ - 1 : occ, r.x < s.w - 1 ? occ + 1 : occ]) : [occ];
     const st = B.rivals[r.kind].steals, k = st && (st !== 'corners' || s.map.cross[occ]) ? s.riders.findIndex((q) => wide.includes(q.cell)) : -1;
     if (k >= 0 && s.phase === 'play') {
       const q = s.riders[k];

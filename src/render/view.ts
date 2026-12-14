@@ -274,7 +274,7 @@ export class View {
     // exhaust puffs behind the old taxis
     for (const r of s.rivals) {
       const k = (this.puffClock.get(r.id) ?? 0) + dt;
-      if (k > 0.28 && r.wait <= 0) {
+      if (k > 0.28 && r.wait <= 0 && r.kind !== 'tram') { // trams are electric
         const p = rivalPos(r), a = this.rivalAng.get(r.id) ?? 0;
         this.puffs.push({ x: p.x - Math.cos(a) * 0.55, y: p.y - Math.sin(a) * 0.55, r: 0.12, life: 0.7 });
         this.puffClock.set(r.id, 0);
@@ -293,7 +293,9 @@ export class View {
     for (const r of s.rivals) {
       const p = rivalPos(r), want = [0, Math.PI / 2, Math.PI, -Math.PI / 2][r.dir];
       let a = this.rivalAng.get(r.id) ?? want;
-      a += Math.atan2(Math.sin(want - a), Math.cos(want - a)) * Math.min(1, dt * 14);
+      // a tram has a cab at both ends: it never turns round, it just drives back
+      if (r.kind === 'tram') a = r.dir % 2 === 0 ? 0 : Math.PI / 2;
+      else a += Math.atan2(Math.sin(want - a), Math.cos(want - a)) * Math.min(1, dt * 14);
       this.rivalAng.set(r.id, a);
       const bob = r.wait > 0 ? Math.sin(now * 10) * 0.04 : Math.sin(now * 18 + r.id) * 0.02;
       this.carAt(r.kind, p.x * cs, p.y * cs, a, 1 + bob, r.id * 31 + seedF);
@@ -552,7 +554,7 @@ export class View {
     const g = c.getContext('2d')!;
     g.scale(dpr, dpr); g.translate(size / 2, size / 2); g.rotate(-0.35);
     g.lineJoin = 'round'; g.lineCap = 'round';
-    car(g, kind, size * 0.8, seed);
+    car(g, kind, size * (kind === 'tram' ? 0.5 : 0.8), seed); // a tram is two cars long
     return c;
   }
 }
