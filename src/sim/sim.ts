@@ -10,10 +10,16 @@ export const KINDS = ['yellow', 'black', 'tuktuk', 'beetle', 'sedan', 'tram'] as
 export type Kind = (typeof KINDS)[number];
 
 export interface RivalDef { kind: Kind; at?: number[]; dir?: number; count?: number; corner?: number[]; route?: number[][] }
+/** Old taxis that ring land: they head for their own blue depot, then loop out from it and take what they enclose. */
+const CLAIMS = new Set<Kind>(['yellow', 'black', 'tuktuk', 'beetle']);
+/** Kinds for which my land is a wall. The rest drive straight through it, and can take it. */
+const WALLED = new Set<Kind>(['beetle', 'sedan']);
 export interface Level {
   id: string; city: CityId; name: string; gag: string;
   seed: number; target: number; timeLimit: number; stars: number[];
   home: number[]; cabs: number[][]; rivals: RivalDef[];
+  /** the old taxis' depot; defaults to my home mirrored into the far corner, at most 6 by 6 */
+  depot?: number[];
 }
 export interface Waypoint extends Pt { flag?: boolean; fly?: boolean }
 export interface Cab {
@@ -28,6 +34,8 @@ export interface Rival {
   id: number; kind: Kind; x: number; y: number; nx: number; ny: number; t: number;
   dir: number; count: number; wait: number;
   corner: number[]; route: number[][]; leg: number; clean: boolean; stuck: boolean;
+  /** land-ringing: the open trail, whether it has reached its depot yet, and whether it is heading back */
+  trail: number[]; based: boolean; homing: boolean;
 }
 export interface Rider { id: number; cell: number; born: number }
 export type Ev =
@@ -40,7 +48,8 @@ export type Ev =
   | { type: 'flag'; cab: number; x: number; y: number }
   | { type: 'polite'; rival: number; x: number; y: number }
   | { type: 'bonk'; rival: number; x: number; y: number }
-  | { type: 'rivalLand'; rival: number; cells: number; riders: number; x: number; y: number }
+  | { type: 'rivalLand'; rival: number; cells: number; riders: number; x: number; y: number; mine?: number }
+  | { type: 'snip'; rival: number; cab: number; x: number; y: number }
   | { type: 'stolen'; rival: number; kind: Kind | null; rider: number; x: number; y: number }
   | { type: 'won' }
   | { type: 'lost'; why: LoseWhy };
@@ -49,10 +58,12 @@ export type LoseWhy = 'towed' | 'time' | 'land' | 'race';
 export interface State {
   level: Level; map: CityMap; w: number; h: number; tick: number; rng: number;
   owned: Uint8Array; rivalLand: Uint8Array; trail: Int16Array;
+  /** the old taxis' open trails: rival id per cell, or -1 */
+  rtrail: Int16Array;
   cabs: Cab[]; rivals: Rival[]; riders: Rider[];
   served: number; stolen: number; sincePop: number; nextId: number;
-  /** how the old cabs got their riders: taken off the street, walked off waiting, or handed over by a cut */
-  taken: number; walked: number; cutLost: number; roadsters: number;
+  /** how the old cabs got their riders (taken off the street, walked off waiting), and how many of my cabs they wrecked */
+  taken: number; walked: number; wrecked: number; roadsters: number;
   phase: 'play' | 'won' | 'lost'; why?: LoseWhy; events: Ev[];
 }
 
@@ -71,10 +82,14 @@ export function newGame(level: Level, seed = level.seed): State {
   const [x0, y0, x1, y1] = level.home;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) owned[y * w + x] = 1;
   const s: State = {
-    level, map, w, h, tick: 0, rng: seed >>> 0 || 1, owned, rivalLand: new Uint8Array(n), trail: new Int16Array(n).fill(-1),
-    cabs: [], rivals: [], riders: [], served: 0, stolen: 0, taken: 0, walked: 0, cutLost: 0, roadsters: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
+    level, map, w, h, tick: 0, rng: seed >>> 0 || 1, owned, rivalLand: new Uint8Array(n), trail: new Int16Array(n).fill(-1), rtrail: new Int16Array(n).fill(-1),
+    cabs: [], rivals: [], riders: [], served: 0, stolen: 0, taken: 0, walked: 0, wrecked: 0, roadsters: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
   };
   for (const [x, y] of level.cabs) addCab(s, x + 0.5, y + 0.5);
+  if (level.rivals.some((d) => CLAIMS.has(d.kind))) {
+    const [a, b, c, e] = level.depot ?? mirrorDepot(level, w, h);
+    for (let y = b; y <= e; y++) for (let x = a; x <= c; x++) if (!owned[y * w + x]) s.rivalLand[y * w + x] = 1;
+  }
   for (const d of level.rivals) {
     const route = d.route ?? [];
     const [x, y] = d.at ?? route[0];
@@ -83,10 +98,21 @@ export function newGame(level: Level, seed = level.seed): State {
     s.rivals.push({
       id: s.nextId++, kind: d.kind, x, y, nx: x, ny: y, t: 1, dir, count: d.count ?? 0, wait: 0,
       corner: d.corner ?? [x, y], route, leg: 1 % Math.max(1, route.length), clean: true, stuck: false,
+      trail: [], based: false, homing: CLAIMS.has(d.kind),
     });
   }
   fillRiders(s);
   return s;
+}
+
+/** My home turned round into the opposite corner, trimmed to 6 by 6 at that corner. */
+export function mirrorDepot(level: Level, w: number, h: number): number[] {
+  const [x0, y0, x1, y1] = level.home;
+  let a = w - 1 - x1, b = h - 1 - y1, c = w - 1 - x0, e = h - 1 - y0;
+  const right = (a + c) / 2 > w / 2, down = (b + e) / 2 > h / 2;
+  if (c - a > 5) { if (right) a = c - 5; else c = a + 5; }
+  if (e - b > 5) { if (down) b = e - 5; else e = b + 5; }
+  return [a, b, c, e];
 }
 
 const towards = (a: number[], b: number[]) => (b[0] > a[0] ? 0 : b[0] < a[0] ? 2 : b[1] > a[1] ? 1 : 3);
@@ -279,6 +305,10 @@ function stepCab(s: State, c: Cab) {
 }
 
 function enter(s: State, c: Cab, cell: number) {
+  if (s.rtrail[cell] >= 0 && !c.air) {
+    const r = s.rivals.find((k) => k.id === s.rtrail[cell]);
+    if (r) { snip(s, r); s.events.push({ type: 'snip', rival: r.id, cab: c.id, x: (cell % s.w) + 0.5, y: Math.floor(cell / s.w) + 0.5 }); }
+  }
   if (s.owned[cell]) {
     c.limp = false;
     if (c.trail.length) capture(s, c);
@@ -308,7 +338,7 @@ function enclosed(s: State): number[] {
   const seed = (i: number) => { if (!owned[i] && !seen[i]) { seen[i] = 1; q.push(i); } };
   for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
   for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
-  for (const r of s.rivals) { seed(r.y * w + r.x); seed(r.ny * w + r.nx); }
+  for (const r of s.rivals) if (WALLED.has(r.kind)) { seed(r.y * w + r.x); seed(r.ny * w + r.nx); }
   for (let k = 0; k < q.length; k++) {
     const i = q[k], x = i % w, y = (i / w) | 0;
     if (x > 0) seed(i - 1);
@@ -337,11 +367,15 @@ function capture(s: State, c: Cab) {
   for (const i of c.trail) { if (!owned[i]) { owned[i] = 1; cells.push(i); } trail[i] = -1; }
   c.trail = [];
   for (const i of enclosed(s)) { owned[i] = 1; trail[i] = -1; cells.push(i); }
-  for (const i of cells) rivalLand[i] = 0;
+  for (const i of cells) {
+    rivalLand[i] = 0;
+    // a rival trail that my new land swallows is gone
+    if (s.rtrail[i] >= 0) { const r = s.rivals.find((k) => k.id === s.rtrail[i]); if (r) snip(s, r); }
+  }
   for (const o of s.cabs) o.trail = o.trail.filter((i) => !owned[i]);
   // an old taxi caught inside new land is put back on the nearest free street, or it would sit there forever
   for (const r of s.rivals) {
-    if (r.kind === 'tram' || (!owned[r.y * s.w + r.x] && !owned[r.ny * s.w + r.nx])) continue;
+    if (!WALLED.has(r.kind) || (!owned[r.y * s.w + r.x] && !owned[r.ny * s.w + r.nx])) continue;
     const to = nearest(s.w, s.h, r.y * s.w + r.x, (i) => !owned[i] && !s.map.blocked[i]);
     if (owned[to] || s.map.blocked[to]) continue;
     r.x = r.nx = to % s.w; r.y = r.ny = Math.floor(to / s.w); r.t = 1;
@@ -371,20 +405,20 @@ function capture(s: State, c: Cab) {
   if (s.served >= s.level.target) end(s, 'won');
 }
 
-function free(s: State, x: number, y: number) {
-  return x >= 0 && y >= 0 && x < s.w && y < s.h && !s.map.blocked[y * s.w + x] && !s.owned[y * s.w + x];
+function free(s: State, x: number, y: number, r?: Rival) {
+  return x >= 0 && y >= 0 && x < s.w && y < s.h && !s.map.blocked[y * s.w + x] && (!s.owned[y * s.w + x] || (!!r && !WALLED.has(r.kind)));
 }
 
 /** Tries relative turns in order (0 straight, 1 right, 2 back, 3 left). */
 function go(s: State, r: Rival, order: number[]): boolean {
   for (const k of order) {
     const d = (r.dir + k) % 4;
-    if (free(s, r.x + DX[d], r.y + DY[d])) { r.dir = d; r.nx = r.x + DX[d]; r.ny = r.y + DY[d]; return true; }
+    if (free(s, r.x + DX[d], r.y + DY[d], r)) { r.dir = d; r.nx = r.x + DX[d]; r.ny = r.y + DY[d]; return true; }
   }
   // boxed in by my land with no way out: hop to the nearest street that still has one, so it never freezes
   const home = r.y * s.w + r.x;
   const out = nearest(s.w, s.h, home, (i) => i !== home && !s.owned[i] && !s.map.blocked[i] &&
-    [0, 1, 2, 3].some((d) => free(s, (i % s.w) + DX[d], Math.floor(i / s.w) + DY[d])));
+    [0, 1, 2, 3].some((d) => free(s, (i % s.w) + DX[d], Math.floor(i / s.w) + DY[d], r)));
   if (out !== home && !s.owned[out] && !s.map.blocked[out]) { r.x = r.nx = out % s.w; r.y = r.ny = Math.floor(out / s.w); }
   else { r.nx = r.x; r.ny = r.y; }
   return false;
@@ -395,6 +429,23 @@ const manhattan = (ax: number, ay: number, bx: number, by: number) => Math.abs(a
 /** Each taxi type has one rule. These are the whole of their brains. */
 function decide(s: State, r: Rival, px: number, py: number) {
   const atCross = !!s.map.cross[r.y * s.w + r.x] && !s.map.cross[py * s.w + px];
+  // heading back to the depot: at a crossing, the turn its own rule allows that gets closest (yellow cabs still never turn left)
+  // (a black cab with one of my cabs out on the street hunts first and goes home later)
+  const hunting = r.kind === 'black' && s.cabs.some((c) => !s.owned[c.cell]);
+  if (r.homing && atCross && r.kind !== 'beetle' && !hunting) {
+    const goal = nearest(s.w, s.h, r.y * s.w + r.x, (i) => !!s.rivalLand[i]);
+    if (s.rivalLand[goal]) {
+      const turns = r.kind === 'yellow' ? [0, 1] : [0, 1, 3];
+      let pick = -1, pd = Infinity;
+      for (const k of turns) {
+        const d = (r.dir + k) % 4, nx = r.x + DX[d], ny = r.y + DY[d];
+        if (!free(s, nx, ny, r)) continue;
+        const m = manhattan(nx, ny, goal % s.w, Math.floor(goal / s.w));
+        if (m < pd) { pd = m; pick = k; }
+      }
+      if (pick >= 0) { go(s, r, [pick]); return; }
+    }
+  }
   switch (r.kind) {
     case 'yellow': {
       // never turns left: right on every third crossing, or when blocked
@@ -405,7 +456,7 @@ function decide(s: State, r: Rival, px: number, py: number) {
     }
     case 'black': {
       // the Knowledge: at each crossing, picks the turn that gets closest to the nearest cab outside my land
-      const ahead = free(s, r.x + DX[r.dir], r.y + DY[r.dir]);
+      const ahead = free(s, r.x + DX[r.dir], r.y + DY[r.dir], r);
       if (!atCross && ahead) { go(s, r, [0]); return; }
       let tx = r.corner[0], ty = r.corner[1], best = Infinity;
       for (const c of s.cabs) {
@@ -416,7 +467,7 @@ function decide(s: State, r: Rival, px: number, py: number) {
       let pick = -1, pd = Infinity;
       for (const k of [0, 3, 1]) {
         const d = (r.dir + k) % 4, nx = r.x + DX[d], ny = r.y + DY[d];
-        if (!free(s, nx, ny)) continue;
+        if (!free(s, nx, ny, r)) continue;
         const m = manhattan(nx, ny, tx, ty);
         if (m < pd) { pd = m; pick = k; }
       }
@@ -510,9 +561,90 @@ function stepRival(s: State, r: Rival) {
     r.t -= 1;
     const px = r.x, py = r.y;
     r.x = r.nx; r.y = r.ny;
+    if (CLAIMS.has(r.kind)) ring(s, r);
     decide(s, r, px, py);
   }
   if (r.t > 1) r.t = 1;
+}
+
+/** Where each old taxi will drive over the next few seconds if I change nothing: rivals only, on a copy.
+ *  Their rules are fixed and use no dice, so this is exactly what happens unless my cabs get in the way. */
+export function forecast(s: State, seconds: number): Map<number, Pt[]> {
+  const c: State = {
+    ...s, owned: s.owned.slice(), rivalLand: s.rivalLand.slice(), trail: s.trail.slice(), rtrail: s.rtrail.slice(),
+    cabs: s.cabs.map((k) => ({ ...k, path: [...k.path], trail: [...k.trail] })),
+    rivals: s.rivals.map((r) => ({ ...r, trail: [...r.trail], corner: [...r.corner] })),
+    riders: s.riders.map((r) => ({ ...r })), events: [],
+  };
+  const out = new Map<number, Pt[]>(c.rivals.map((r) => [r.id, [{ x: r.nx + 0.5, y: r.ny + 0.5 }]]));
+  for (let t = 0; t < seconds / DT && c.phase === 'play'; t++) {
+    for (const r of c.rivals) {
+      const nx = r.nx, ny = r.ny;
+      stepRival(c, r);
+      if (r.nx !== nx || r.ny !== ny) out.get(r.id)!.push({ x: r.nx + 0.5, y: r.ny + 0.5 });
+    }
+  }
+  return out;
+}
+
+/** A land-ringing taxi arrives in a cell: back home closes its loop; out on the street it lays trail. */
+function ring(s: State, r: Rival) {
+  const cell = r.y * s.w + r.x;
+  if (s.rivalLand[cell]) {
+    r.based = true;
+    if (r.trail.length) rivalCapture(s, r);
+    r.homing = false;
+    return;
+  }
+  if (!r.based) return;
+  if (s.rtrail[cell] < 0) s.rtrail[cell] = r.id;
+  if (r.trail[r.trail.length - 1] !== cell) r.trail.push(cell);
+  if (r.trail.length >= B.rivalLand.roam) r.homing = true;
+  if (r.trail.length >= B.rivalLand.giveUp) snip(s, r); // lost: the loop is dropped and it heads home to start again
+}
+
+/** A rival trail is broken: it vanishes and the taxi has to go home before it can try again. */
+function snip(s: State, r: Rival) {
+  for (const i of r.trail) if (s.rtrail[i] === r.id) s.rtrail[i] = -1;
+  r.trail = [];
+  r.homing = true;
+}
+
+/** A rival got home with a trail: the trail and everything it rings becomes theirs, mine included. */
+function rivalCapture(s: State, r: Rival) {
+  const { w, h, rivalLand, owned } = s, n = w * h;
+  const got: number[] = [];
+  let mine = 0;
+  const take = (i: number) => { if (rivalLand[i]) return; rivalLand[i] = 1; got.push(i); if (owned[i]) { owned[i] = 0; mine++; } };
+  for (const i of r.trail) { take(i); if (s.rtrail[i] === r.id) s.rtrail[i] = -1; }
+  r.trail = [];
+  // what the loop rings: cells that cannot reach the map edge or one of my cabs without crossing their land
+  const seen = new Uint8Array(n), q: number[] = [];
+  const seed = (i: number) => { if (!rivalLand[i] && !seen[i]) { seen[i] = 1; q.push(i); } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  for (const c of s.cabs) seed(c.cell);
+  for (let k = 0; k < q.length; k++) {
+    const i = q[k], x = i % w, y = (i / w) | 0;
+    if (x > 0) seed(i - 1);
+    if (x < w - 1) seed(i + 1);
+    if (y > 0) seed(i - w);
+    if (y < h - 1) seed(i + w);
+  }
+  for (let i = 0; i < n; i++) if (!rivalLand[i] && !seen[i]) take(i);
+  // my open trails that are now inside their land stay open; their own other trails swallowed by it are gone
+  for (const o of s.rivals) if (o !== r && o.trail.some((i) => rivalLand[i])) snip(s, o);
+  const lost = s.riders.filter((k) => rivalLand[k.cell]);
+  s.riders = s.riders.filter((k) => !rivalLand[k.cell]);
+  s.stolen += lost.length; s.taken += lost.length;
+  if (got.length) {
+    let sx = 0, sy = 0;
+    for (const i of got) { sx += i % w; sy += Math.floor(i / w); }
+    s.events.push({ type: 'rivalLand', rival: r.id, cells: got.length, riders: lost.length, x: sx / got.length + 0.5, y: sy / got.length + 0.5, mine });
+  }
+  if (s.stolen >= s.level.target) end(s, 'lost', 'race');
+  if (mine && !owned.some((v) => v === 1)) end(s, 'lost', 'land');
+  fillRiders(s);
 }
 
 export const rivalPos = (r: Rival): Pt => {
@@ -520,23 +652,13 @@ export const rivalPos = (r: Rival): Pt => {
   return { x: r.x + (r.nx - r.x) * t + 0.5, y: r.y + (r.ny - r.y) * t + 0.5 };
 };
 
+/** An old taxi hit my open trail, or my cab out on the street: that Cybercab is wrecked. */
 function cut(s: State, c: Cab, r: Rival) {
-  clearTrail(s, c);
-  c.battery -= B.cab.cutDamage;
-  c.immune = B.cab.immune;
   const p = rivalPos(r);
   s.events.push({ type: 'cut', cab: c.id, rival: r.id, kind: r.kind, x: p.x, y: p.y });
-  // the cab that cut me tells everyone about it: one rider switches to them
-  s.stolen += B.cab.cutCost;
-  s.cutLost += B.cab.cutCost;
-  if (s.stolen >= s.level.target) end(s, 'lost', 'race');
-  if (c.battery <= 0) return tow(s, c);
-  c.limp = true;
-  if (c.air) { c.path = c.path.slice(0, c.path.findIndex((w) => w.fly) + 1); return; } // land first, then limp home
-  const home = nearest(s.w, s.h, c.cell, (i) => !!s.owned[i] && !s.map.blocked[i]);
-  c.path = plan(s, { x: c.x, y: c.y }, c.cell, [home]);
+  s.wrecked++;
+  tow(s, c);
 }
-
 function hits(s: State) {
   let took = false;
   for (const r of s.rivals) {

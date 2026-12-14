@@ -6,12 +6,12 @@ export const NAMES: Record<Kind, string> = {
 };
 
 export const RULES: Record<Kind, string> = {
-  yellow: 'Never turns left. Turns right every third crossing, or when something is in the way.',
-  black: 'At each crossing, turns towards the nearest Cybercab outside my land. Inside my land I am invisible to it.',
-  tuktuk: 'Zigzags: right at one crossing, left at the next. Grabs anyone waiting on a crossing.',
-  beetle: 'Drives straight until something is in the way, then straight back.',
-  sedan: 'Drives its loop corner to corner and bows at every corner. A lap with no delay claims the block inside. My land in its way makes it wait, then go round.',
-  tram: 'Runs its rails end to end and back. Never steers, never stops, not even for my land. Anyone on the rails or the lane beside them gets on.',
+  yellow: 'Never turns left. Right every third crossing.',
+  black: 'Hunts my cabs outside my land.',
+  tuktuk: 'Zigzags. Grabs riders on crossings.',
+  beetle: 'Straight until blocked, then straight back.',
+  sedan: 'Laps its block. A clean lap claims it.',
+  tram: 'Runs its rails. Picks up anyone on them.',
 };
 
 const CUT: Record<Kind, string[]> = {
@@ -32,7 +32,7 @@ const STOLEN: Record<Kind, string[]> = {
 };
 const POLITE = ['After you.', 'I will wait.', 'Sumimasen...', 'No hurry.'];
 const WALKED = ['Forget it.', 'Too slow!', 'I will take a yellow one.', 'Walking is faster.'];
-const TOWED = ['Towed.', 'Flat. Again.', 'Calling a human.'];
+const TOWED = ['Wrecked.', 'Totalled.', 'Calling a human.'];
 
 export const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 export const cutLine = (k: Kind) => pick(CUT[k]);
@@ -45,9 +45,9 @@ export const RESULT = {
   won: ['Block party.', 'Mine now.', 'Turf taken.', 'Not bad for a toaster.'],
   lost: {
     race: 'The old cabs got there first.',
-    towed: 'Every Cybercab got towed.',
+    towed: 'No Cybercabs left.',
     time: 'Out of time. The meter kept running.',
-    land: 'The timetable won. Punctual to the end.',
+    land: 'They took every block I had.',
   } satisfies Record<LoseWhy, string>,
 };
 

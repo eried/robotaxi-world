@@ -1,18 +1,17 @@
 {
  "tick": 60,
  "slowmo": 0.15,
+ "forecast": 3,
  "cab": {
   "speed": 7,
   "turnRate": 8,
   "battery": 100,
   "drain": 6,
   "recharge": 12,
-  "cutDamage": 45,
   "limpSpeed": 0.5,
   "immune": 1.5,
   "popEvery": 80,
-  "max": 6,
-  "cutCost": 1
+  "max": 6
  },
  "roadster": {
   "riders": 2,
@@ -25,6 +24,10 @@
   "onMap": 6,
   "patience": 35
  },
+ "rivalLand": {
+  "roam": 20,
+  "giveUp": 30
+ },
  "levels": [
   {
    "id": "ny1",
@@ -32,11 +35,11 @@
    "name": "New York 1",
    "gag": "The yellow cabs have owned these streets since 1974. They are not taking questions.",
    "seed": 7,
-   "target": 12,
+   "target": 16,
    "timeLimit": 300,
    "stars": [
-    3,
-    6
+    5,
+    10
    ],
    "home": [
     0,
@@ -73,6 +76,12 @@
      "dir": 2,
      "count": 2
     }
+   ],
+   "depot": [
+    28,
+    0,
+    31,
+    3
    ]
   },
   {
@@ -84,8 +93,8 @@
    "target": 14,
    "timeLimit": 300,
    "stars": [
-    5,
-    9
+    4,
+    8
    ],
    "home": [
     0,
@@ -152,7 +161,7 @@
    "timeLimit": 300,
    "stars": [
     5,
-    11
+    10
    ],
    "home": [
     12,
@@ -227,8 +236,8 @@
    "target": 18,
    "timeLimit": 300,
    "stars": [
-    7,
-    12
+    5,
+    11
    ],
    "home": [
     24,
@@ -309,11 +318,11 @@
    "name": "Bangkok 1",
    "gag": "The tuk-tuks have one gear and it is fun.",
    "seed": 63359,
-   "target": 10,
+   "target": 16,
    "timeLimit": 300,
    "stars": [
-    2,
-    6
+    5,
+    10
    ],
    "home": [
     0,
@@ -367,11 +376,11 @@
    "name": "Bangkok 2",
    "gag": "Four tuk-tuks. One is giving a tour nobody booked.",
    "seed": 71278,
-   "target": 10,
+   "target": 16,
    "timeLimit": 300,
    "stars": [
-    2,
-    5
+    5,
+    10
    ],
    "home": [
     0,
@@ -434,11 +443,11 @@
    "name": "Bangkok 3",
    "gag": "A black cab got lost on the way to Heathrow. It lives here now.",
    "seed": 79197,
-   "target": 12,
+   "target": 17,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    5,
+    10
    ],
    "home": [
     24,
@@ -495,11 +504,11 @@
    "name": "Bangkok 4",
    "gag": "The whole fleet. Hold on to something.",
    "seed": 87116,
-   "target": 12,
+   "target": 11,
    "timeLimit": 300,
    "stars": [
-    4,
-    9
+    3,
+    7
    ],
    "home": [
     7,
@@ -580,11 +589,11 @@
    "name": "London 1",
    "gag": "The black cabs studied every street for four years. They will mention it.",
    "seed": 31683,
-   "target": 10,
+   "target": 9,
    "timeLimit": 300,
    "stars": [
     3,
-    7
+    5
    ],
    "home": [
     0,
@@ -639,7 +648,7 @@
    "timeLimit": 300,
    "stars": [
     4,
-    8
+    7
    ],
    "home": [
     0,
@@ -693,6 +702,18 @@
       12,
       0
      ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      24,
+      14
+     ],
+     "dir": 2,
+     "corner": [
+      24,
+      21
+     ]
     }
    ]
   },
@@ -702,11 +723,11 @@
    "name": "London 3",
    "gag": "The yellow cabs followed me across the Atlantic. Nobody asked them to.",
    "seed": 47521,
-   "target": 12,
+   "target": 10,
    "timeLimit": 300,
    "stars": [
-    5,
-    9
+    3,
+    6
    ],
    "home": [
     0,
@@ -766,6 +787,30 @@
      ],
      "dir": 0,
      "count": 1
+    },
+    {
+     "kind": "black",
+     "at": [
+      12,
+      20
+     ],
+     "dir": 3,
+     "corner": [
+      12,
+      21
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      24,
+      8
+     ],
+     "dir": 2,
+     "corner": [
+      24,
+      0
+     ]
     }
    ]
   },
@@ -775,11 +820,11 @@
    "name": "London 4",
    "gag": "Four cabs, one river, three bridges. Two of the cabs are from New York and pretending not to be.",
    "seed": 55440,
-   "target": 13,
+   "target": 12,
    "timeLimit": 300,
    "stars": [
-    6,
-    10
+    4,
+    7
    ],
    "home": [
     24,
@@ -839,6 +884,30 @@
      ],
      "dir": 0,
      "count": 2
+    },
+    {
+     "kind": "black",
+     "at": [
+      12,
+      6
+     ],
+     "dir": 1,
+     "corner": [
+      12,
+      0
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      18,
+      20
+     ],
+     "dir": 0,
+     "corner": [
+      18,
+      21
+     ]
     }
    ]
   },
@@ -848,11 +917,11 @@
    "name": "Mexico City 1",
    "gag": "The beetles have no reverse gear and no regrets.",
    "seed": 95035,
-   "target": 10,
+   "target": 8,
    "timeLimit": 300,
    "stars": [
-    3,
-    6
+    2,
+    5
    ],
    "home": [
     0,
@@ -911,11 +980,11 @@
    "name": "Mexico City 2",
    "gag": "More beetles. Still no regrets.",
    "seed": 102954,
-   "target": 14,
+   "target": 20,
    "timeLimit": 300,
    "stars": [
-    5,
-    9
+    6,
+    12
    ],
    "home": [
     0,
@@ -990,11 +1059,11 @@
    "name": "Mexico City 3",
    "gag": "The tuk-tuks took a wrong turn somewhere over the Pacific.",
    "seed": 110873,
-   "target": 13,
+   "target": 11,
    "timeLimit": 300,
    "stars": [
-    5,
-    10
+    3,
+    7
    ],
    "home": [
     25,
@@ -1087,11 +1156,11 @@
    "name": "Mexico City 4",
    "gag": "I start in the plaza. Everybody drives through the plaza.",
    "seed": 118792,
-   "target": 12,
+   "target": 10,
    "timeLimit": 300,
    "stars": [
-    5,
-    8
+    3,
+    6
    ],
    "home": [
     11,
@@ -1181,8 +1250,8 @@
    "target": 8,
    "timeLimit": 300,
    "stars": [
-    3,
-    6
+    2,
+    5
    ],
    "home": [
     0,
@@ -1235,11 +1304,11 @@
    "name": "Oslo 2",
    "gag": "A third line opened along the top. Nobody asked me.",
    "seed": 20352,
-   "target": 14,
+   "target": 15,
    "timeLimit": 300,
    "stars": [
     4,
-    7
+    9
    ],
    "home": [
     0,
@@ -1305,11 +1374,11 @@
    "name": "Oslo 3",
    "gag": "The harbour line runs past the opera. So do I, with a loop.",
    "seed": 20453,
-   "target": 12,
+   "target": 11,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    3,
+    7
    ],
    "home": [
     22,
@@ -1375,11 +1444,11 @@
    "name": "Oslo 4",
    "gag": "Every line at once. The trams do not take turns, and neither do I.",
    "seed": 20554,
-   "target": 14,
+   "target": 18,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    5,
+    11
    ],
    "home": [
     0,
@@ -1458,11 +1527,11 @@
    "name": "Tokyo 1",
    "gag": "The sedans run on a timetable. A lap without delay and they claim the block.",
    "seed": 126711,
-   "target": 12,
+   "target": 17,
    "timeLimit": 300,
    "stars": [
-    3,
-    6
+    5,
+    10
    ],
    "home": [
     0,
@@ -1539,11 +1608,11 @@
    "name": "Tokyo 2",
    "gag": "Three timetables, punctual to the second.",
    "seed": 134630,
-   "target": 14,
+   "target": 13,
    "timeLimit": 300,
    "stars": [
-    5,
-    9
+    4,
+    8
    ],
    "home": [
     0,
@@ -1642,11 +1711,11 @@
    "name": "Tokyo 3",
    "gag": "Two black cabs came for the sushi.",
    "seed": 142549,
-   "target": 16,
+   "target": 17,
    "timeLimit": 300,
    "stars": [
     5,
-    11
+    10
    ],
    "home": [
     10,
@@ -1771,8 +1840,8 @@
    "target": 18,
    "timeLimit": 300,
    "stars": [
-    8,
-    12
+    5,
+    11
    ],
    "home": [
     10,
@@ -1874,34 +1943,6 @@
      ],
      "dir": 2,
      "count": 0
-    },
-    {
-     "kind": "black",
-     "at": [
-      31,
-      21
-     ],
-     "dir": 2,
-     "corner": [
-      31,
-      21
-     ]
-    },
-    {
-     "kind": "yellow",
-     "at": [
-      0,
-      12
-     ],
-     "dir": 0
-    },
-    {
-     "kind": "tuktuk",
-     "at": [
-      15,
-      0
-     ],
-     "dir": 0
     }
    ]
   }

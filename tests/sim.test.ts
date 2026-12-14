@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import B from '../src/balance.json';
 import { cityMap, CITY_IDS } from '../src/sim/map';
-import { command, hold, DT, newGame, step, type Level, type RivalDef, type State } from '../src/sim/sim';
+import { command, forecast, hold, DT, newGame, step, type Level, type RivalDef, type State } from '../src/sim/sim';
 
 const LEVELS = B.levels as Level[];
 const NY1 = LEVELS[0];
 const level = (over: Partial<Level>): Level => ({ ...NY1, ...over });
 const run = (s: State, seconds: number) => { for (let i = 0; i < seconds / DT; i++) step(s); };
 const cell = (s: State, x: number, y: number) => y * s.w + x;
-const only = (r: RivalDef) => newGame(level({ rivals: [r] }));
+// one rival with its turning rule alone: no depot, so it never heads home
+const only = (r: RivalDef) => { const s = newGame(level({ rivals: [r] })); s.rivalLand.fill(0); return s; };
 
 describe('maps', () => {
   it('every city parses, and crossings sit where two streets meet', () => {
@@ -71,10 +72,40 @@ describe('rival rules', () => {
     expect(r.dir).toBe(1);
   });
 
-  it('yellow cab turns right when my land blocks the street', () => {
+  it('my land is no wall to a yellow cab: it drives straight in', () => {
     const s = only({ kind: 'yellow', at: [8, 21], dir: 2 });
     step(s);
-    expect(s.rivals[0].dir).toBe(3);
+    expect(s.rivals[0].dir).toBe(2);
+    for (let i = 0; i < 40; i++) step(s);
+    expect(s.owned[cell(s, s.rivals[0].x, s.rivals[0].y)]).toBe(1);
+  });
+
+  it('old taxis head for their blue depot, loop out, and take what they ring, my land included', () => {
+    const s = newGame(level({ rivals: [{ kind: 'yellow', at: [31, 0], dir: 2 }] }));
+    const depot = s.rivalLand.reduce((a, b) => a + b, 0);
+    expect(depot).toBeGreaterThan(0);
+    const mineBefore = s.owned.reduce((a, b) => a + b, 0);
+    let claimed = 0;
+    for (let i = 0; i < 90 / DT && !claimed; i++) { step(s); for (const e of s.events) if (e.type === 'rivalLand') claimed += e.cells; }
+    expect(claimed).toBeGreaterThan(0);
+    expect(s.rivalLand.reduce((a, b) => a + b, 0)).toBeGreaterThan(depot);
+    // nothing of mine is both mine and theirs
+    for (let i = 0; i < s.owned.length; i++) expect(s.owned[i] && s.rivalLand[i]).toBeFalsy();
+    expect(s.owned.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(mineBefore);
+  });
+
+  it('my cab driving over a rival trail snaps it, and it has to go home to start again', () => {
+    const s = newGame(level({ rivals: [{ kind: 'yellow', at: [31, 0], dir: 2 }] }));
+    const r = s.rivals[0];
+    for (let i = 0; i < 90 / DT && r.trail.length < 4; i++) step(s);
+    expect(r.trail.length).toBeGreaterThanOrEqual(4);
+    const at = r.trail[1], c = s.cabs[0];
+    c.x = (at % s.w) + 0.5; c.y = Math.floor(at / s.w) + 0.5; c.path = [{ x: c.x + 0.01, y: c.y }];
+    step(s);
+    expect(s.events.some((e) => e.type === 'snip')).toBe(true);
+    expect(r.trail.length).toBe(0);
+    expect(r.homing).toBe(true);
+    expect([...s.rtrail].every((v) => v !== r.id)).toBe(true);
   });
 
   it('black cab picks, at a crossing, the turn closest to a cab outside my land, else its corner', () => {
@@ -156,19 +187,32 @@ describe('capture', () => {
     expect(s.cabs[0].trail).toEqual([]);
   });
 
-  it('a rival touching the open trail wipes it, costs battery and sends the cab home', () => {
+  it('a rival touching the open trail wrecks that Cybercab, and losing the last one ends the game', () => {
     const s = newGame(level({ rivals: [] }));
-    const c = s.cabs[0];
+    const c = s.cabs[0], others = s.cabs.length - 1;
     command(s, c.id, [{ x: 0.5, y: 8.5 }]);
     run(s, 2);
     expect(c.trail.length).toBeGreaterThan(5);
+    const trail = [...c.trail];
     const beetle = newGame(level({ rivals: [{ kind: 'beetle', at: [0, 12], dir: 3 }] })).rivals[0];
     s.rivals.push({ ...beetle, id: 500, t: 0 });
-    const before = c.battery;
     step(s);
-    expect(c.trail).toEqual([]);
-    expect(c.battery).toBeLessThan(before - 40);
-    expect(c.limp).toBe(true);
+    expect(s.cabs.includes(c)).toBe(false);
+    expect(s.cabs).toHaveLength(others);
+    expect(s.wrecked).toBe(1);
+    expect(trail.every((i) => s.trail[i] === -1)).toBe(true);
+    expect(s.events.some((e) => e.type === 'towed' && e.cab === c.id)).toBe(true);
+    expect(s.phase).toBe(others ? 'play' : 'lost');
+    // the same again with one cab left: that is the game
+    const t = newGame(level({ rivals: [] }));
+    t.cabs = t.cabs.slice(0, 1);
+    command(t, t.cabs[0].id, [{ x: 0.5, y: 8.5 }]);
+    run(t, 2);
+    t.rivals.push({ ...beetle, id: 500, t: 0 });
+    step(t);
+    expect(t.cabs).toHaveLength(0);
+    expect(t.phase).toBe('lost');
+    expect(t.why).toBe('towed');
   });
 
   it('old taxis take riders they drive over, and tuk-tuks never do', () => {
@@ -281,5 +325,27 @@ describe('roadster', () => {
     const got = s.cabs.filter((k) => k.roadster);
     expect(got).toHaveLength(1);
     expect(got[0].hops).toBe(B.roadster.hops);
+  });
+});
+
+describe('forecast', () => {
+  it('draws exactly where every old taxi drives next, and changes nothing', () => {
+    for (const l of B.levels as unknown as Level[]) {
+      const s = newGame(l);
+      for (let i = 0; i < 300; i++) step(s);
+      const snap = JSON.stringify({ r: s.rivals, o: [...s.owned], l: [...s.rivalLand], t: s.tick, rng: s.rng });
+      const f = forecast(s, 3);
+      expect(JSON.stringify({ r: s.rivals, o: [...s.owned], l: [...s.rivalLand], t: s.tick, rng: s.rng }), l.id).toBe(snap);
+      // my cabs sit at home, so nothing of mine changes their minds: each step lands on the line, in order
+      const seen = new Map(s.rivals.map((r) => [r.id, [`${r.nx},${r.ny}`]]));
+      for (let i = 0; i < 3 / DT; i++) {
+        step(s);
+        for (const r of s.rivals) { const a = seen.get(r.id)!; if (a[a.length - 1] !== `${r.nx},${r.ny}`) a.push(`${r.nx},${r.ny}`); }
+      }
+      for (const r of s.rivals) {
+        const want = f.get(r.id)!.map((p) => `${p.x - 0.5},${p.y - 0.5}`);
+        expect(seen.get(r.id), `${l.id} ${r.kind} ${r.id}`).toEqual(want);
+      }
+    }
   });
 });

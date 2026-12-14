@@ -95,11 +95,23 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 
 /* world tour */
 .tour { width: 100%; max-width: 1180px; display: flex; flex-direction: column; gap: 16px; }
-.tour__head { display: flex; align-items: center; gap: 14px; }
+.tour__head { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .tour__head h1 { position: relative; font: 800 36px var(--ui); margin: 0; background: var(--paper); padding: 2px 14px; box-shadow: 4px 5px 0 rgba(43,42,53,.7); }
 .tour__head h1::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough2); pointer-events: none; }
-.cities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 1500px) { .cities { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* the tour is a flight route running sideways: one postcard per stop, a dashed line through them all */
+.route__nav { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.route__count { font: 700 16px var(--ui); background: var(--paper); padding: 4px 12px; box-shadow: 3px 3px 0 rgba(43,42,53,.6); min-width: 210px; text-align: center; }
+.cities { position: relative; display: flex; gap: 28px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  padding: 26px max(20px, calc(50% - 190px)) 22px; scrollbar-width: none; width: 100%; }
+.cities::-webkit-scrollbar { display: none; }
+.cities::before { content: ""; position: absolute; left: 0; top: 50%; width: calc(100% + 1px); min-width: var(--route, 2600px); border-top: 4px dashed rgba(43,42,53,.55); z-index: 0; }
+.city { flex: 0 0 clamp(250px, 30vw, 380px); scroll-snap-align: center; z-index: 1; }
+.city__pin { position: absolute; top: -14px; left: 16px; background: var(--ink); color: var(--paper); font: 700 13px var(--ui); padding: 3px 10px; letter-spacing: .04em; text-transform: uppercase; }
+.city__map canvas { display: block; width: 100%; height: auto; border: 3px solid var(--ink); }
+.city.is-locked .city__map { filter: grayscale(1) opacity(.5); }
+.city.is-here { box-shadow: 8px 9px 0 rgba(43,42,53,.75); }
+.city.is-here .city__pin { background: #e3a23a; color: var(--ink); }
+.city.is-here .city__pin::after { content: " · you are here"; }
 .city { position: relative; background: var(--paper); padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 5px 6px 0 rgba(43,42,53,.7); }
 .city::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough); pointer-events: none; }
 .city:nth-child(odd) { transform: rotate(-.8deg); }
@@ -113,7 +125,6 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .lvl[disabled] { background: #ddd5c2; }
 .city.is-locked { background: #e4dccb; }
 .city.is-locked h2, .city.is-locked p, .city.is-locked .city__icon { opacity: .55; }
-@media (max-width: 1000px) { .cities { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
 
 /* credits */
 .credits { max-width: 620px; }
@@ -166,7 +177,7 @@ body.compact .hud__time { font-size: 18px; }
 .btn--big { font-size: 24px; padding: 14px 34px; flex-grow: 2 !important; }
 
 /* a wider tour on big screens, and locked cities as a stamp */
-.tour { max-width: 1600px; }
+.tour { width: calc(100vw - 32px); max-width: 1800px; }
 @media (min-width: 1400px) { .city p { font-size: 16px; } .city h2 { font-size: 26px; } .lvl { font-size: 18px; min-height: 60px; } }
 .city__stamp { border: 3px dashed #9a91a6; color: #5e5868; font: 600 15px var(--ui); padding: 14px 10px; text-align: center; transform: rotate(-2deg); }
 @media (prefers-reduced-motion: reduce) { .bar i::after, .stamp { animation: none; } }
@@ -217,3 +228,6 @@ body.compact .hud__time { font-size: 18px; }
   .card .row .btn { min-height: 64px; }
   .bar { font-size: 22px; } .bar b { font-size: 30px; } .bar i { height: 28px; }
 }
+@media (max-width: 620px) { .route__nav { gap: 8px; } .route__count { min-width: 0; font-size: 13px; padding: 4px 8px; } }
+.lock { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; vertical-align: -3px; }
+.city__stamp .lock { width: 22px; height: 22px; vertical-align: -5px; margin-right: 4px; }

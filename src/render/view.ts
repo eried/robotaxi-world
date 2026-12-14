@@ -20,13 +20,17 @@ export interface UiState {
   calls: Map<number, { t: number; word: string }>;
   /** first-level help: a cab to pulse and a faint loop to copy */
   hint: { cab: number; pts: (Pt & { flag?: boolean })[]; pulse: boolean } | null;
+  /** where each old taxi is about to drive, as a faint line ahead of it */
+  forecast: Map<number, Pt[]>;
 }
 
 const BOIL = 0.22; // seconds per wobble frame
 
 export class View {
   cs = 10; ox = 0; oy = 0; time = 0; rot = false;
-  private bw = 1; private bh = 1; private dpr = 1;
+  /** slow motion, eased 0..1, and when it last began (for the ripple) */
+  private slowK = 0; private slowAt = -9; private slowCab = -1;
+  private bw = 1; private bh = 1; private dpr = 1; private mt = 0; private mb = 0;
   private layers: HTMLCanvasElement[] = [];
   private layerKey = '';
   private ownPat: CanvasPattern | null = null;
@@ -49,7 +53,7 @@ export class View {
 
   layout(cw: number, ch: number, top: number, bottom: number, w: number, h: number, dpr: number) {
     const pad = 10, aw = cw - pad * 2, ah = ch - top - bottom - pad * 2;
-    this.bw = w; this.bh = h; this.dpr = dpr;
+    this.bw = w; this.bh = h; this.dpr = dpr; this.mt = top; this.mb = bottom;
     this.rot = ah > aw * 1.05;
     const sw = this.rot ? h : w, sh = this.rot ? w : h;
     this.cs = Math.max(4, Math.min(aw / sw, ah / sh));
@@ -130,6 +134,12 @@ export class View {
     ctx.translate(this.ox, this.oy);
     if (this.rot) { ctx.translate(s.h * cs, 0); ctx.rotate(Math.PI / 2); }
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // slow motion: the street drains of colour while my own cars and flags stay bright
+    const real = ui.slow ? dt / 0.5 : dt; // draw time runs at half speed in slow motion; the effect eases in real time
+    if (ui.slow && this.slowK === 0) { this.slowAt = now; this.slowCab = ui.selected; }
+    this.slowK = Math.max(0, Math.min(1, this.slowK + (ui.slow ? 1 : -1) * real * (this.calm ? 99 : 5)));
+    const sk = this.slowK;
+    if (sk > 0) ctx.filter = `saturate(${(1 - 0.7 * sk).toFixed(2)}) brightness(${(1 - 0.06 * sk).toFixed(2)})`;
 
     // a paper shadow under the map, then the painted city
     ctx.fillStyle = 'rgba(43,42,53,.25)'; ctx.fillRect(6, 8, W, H);
@@ -187,6 +197,34 @@ export class View {
       ctx.lineWidth = cs * 0.44; ctx.strokeStyle = '#fff1c2'; path(0.5); ctx.stroke();
       ctx.lineWidth = Math.max(1.2, cs * 0.06); ctx.strokeStyle = '#d99a2b'; ctx.setLineDash([cs * 0.25, cs * 0.22]); path(0.3); ctx.stroke(); ctx.setLineDash([]);
     }
+    // the old taxis' open trails: their blue, thinner, so a glance tells mine from theirs. Touch one to snap it.
+    for (const r of s.rivals) {
+      if (!r.trail.length) continue;
+      const p = rivalPos(r);
+      const pts = r.trail.map((i) => [((i % s.w) + 0.5) * cs, (Math.floor(i / s.w) + 0.5) * cs]);
+      pts.push([p.x * cs, p.y * cs]);
+      const path = (wob: number) => {
+        ctx.beginPath();
+        pts.forEach(([x, y], k) => { const px = x + jit(k, r.id, seedF) * wob, py = y + jit(k, r.id + 9, seedF) * wob; if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+      };
+      ctx.lineWidth = cs * 0.46; ctx.strokeStyle = '#4a5a80'; path(0.8); ctx.stroke();
+      ctx.lineWidth = cs * 0.3; ctx.strokeStyle = '#d6ddef'; path(0.5); ctx.stroke();
+      ctx.lineWidth = Math.max(1.2, cs * 0.06); ctx.strokeStyle = '#4a5a80'; ctx.setLineDash([cs * 0.12, cs * 0.18]); path(0.3); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    // where the old taxis are heading: a faint line that fades out ahead of each, plain to read in slow motion
+    ctx.lineWidth = Math.max(2, cs * 0.12); ctx.setLineDash([cs * 0.3, cs * 0.25]);
+    for (const r of s.rivals) {
+      const ahead = ui.forecast.get(r.id);
+      if (!ahead || ahead.length < 2) continue;
+      const p = rivalPos(r), n = ahead.length;
+      for (let k = 0; k < n; k++) {
+        const a = k ? ahead[k - 1] : p, b = ahead[k];
+        ctx.strokeStyle = `rgba(43,42,53,${((0.22 + 0.3 * sk) * (1 - k / n)).toFixed(3)})`;
+        ctx.beginPath(); ctx.moveTo(a.x * cs, a.y * cs); ctx.lineTo(b.x * cs, b.y * cs); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
 
     // planned routes: a dotted pencil line
     for (const c of s.cabs) {
@@ -301,11 +339,24 @@ export class View {
       this.carAt(r.kind, p.x * cs, p.y * cs, a, 1 + bob, r.id * 31 + seedF);
     }
 
-    if (ui.slow) {
-      ctx.fillStyle = 'rgba(43,42,53,.12)'; ctx.fillRect(0, 0, W, H);
-      const b = Math.min(cs * 0.9, Math.max(6, Math.min(this.ox, this.oy) - 4)); // in the margin, never over the outer road
-      for (const [x, y, w, h] of [[-b, -b, W + 2 * b, b], [-b, H, W + 2 * b, b], [-b, 0, b, H], [W, 0, b, H]])
-        hatch(ctx, x, y, w, h, Math.max(5, cs * 0.22), 71 + seedF, 'rgba(43,42,53,.45)', Math.max(1.5, cs * 0.06));
+    ctx.filter = 'none';
+    if (sk > 0) {
+      // a ripple of slowed time rolls out from the cab I picked
+      const age = now - this.slowAt, c = s.cabs.find((k) => k.id === this.slowCab);
+      // viewfinder corners close in on the board, like a camera that just went to slow motion
+      const L = cs * 2.2, g = cs * (0.25 + (1 - sk) * 1.5);
+      ctx.strokeStyle = `rgba(43,42,53,${(0.9 * sk).toFixed(2)})`; ctx.lineWidth = Math.max(3, cs * 0.18); ctx.lineCap = 'butt';
+      for (const [x, y, sx, sy] of [[g, g, 1, 1], [W - g, g, -1, 1], [g, H - g, 1, -1], [W - g, H - g, -1, -1]]) {
+        ctx.beginPath(); ctx.moveTo(x + sx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * L); ctx.stroke();
+      }
+      ctx.lineCap = 'round';
+      if (c && age < 0.45 && !this.calm) {
+        const k = age / 0.45, R = cs * (1 + k * 16);
+        ctx.strokeStyle = `rgba(255,255,255,${(0.9 * (1 - k)).toFixed(2)})`; ctx.lineWidth = Math.max(3, cs * 0.3) * (1 - k);
+        ctx.beginPath(); ctx.arc(c.x * cs, c.y * cs, R, 0, 7); ctx.stroke();
+        ctx.strokeStyle = `rgba(43,42,53,${(0.5 * (1 - k)).toFixed(2)})`; ctx.lineWidth = Math.max(1.5, cs * 0.08);
+        ctx.beginPath(); ctx.arc(c.x * cs, c.y * cs, R + cs * 0.25, 0, 7); ctx.stroke();
+      }
     }
 
     // my cabs
@@ -326,6 +377,7 @@ export class View {
     // ---------- upright, in screen space ----------
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+
     this.riders(s, ui, seedF, now);
     this.flags(s, ui, seedF);
     for (const c of s.cabs) this.battery(c, seedF);

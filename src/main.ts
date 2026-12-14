@@ -8,8 +8,9 @@ import { audio, type Word } from './audio/audio';
 import { CALL_WORDS, cutLine, NAMES, politeLine, RESULT, RULES, stolenLine, towedLine, walkedLine, pick } from './copy';
 import { load, store } from './save';
 import { act, suggest, type Mind } from './sim/bots';
-import type { CityId } from './sim/map';
-import { command, hold, preview, DT, impatience, newGame, rivalPos, snap, starsFor, step, type Kind, type Level, type State } from './sim/sim';
+import { cityMap, type CityId } from './sim/map';
+import { paintCity } from './render/board';
+import { command, forecast, hold, preview, DT, impatience, newGame, rivalPos, snap, starsFor, step, type Kind, type Level, type State } from './sim/sim';
 import type { Pt } from './sim/path';
 import { View, type UiState } from './render/view';
 
@@ -24,8 +25,7 @@ const CITY_BLURB: Record<CityId, string> = {
   tokyo: 'Sedans on a timetable. Very polite. Very persistent.',
 };
 const CITY_ORDER: CityId[] = ['ny', 'bangkok', 'london', 'mexico', 'oslo', 'tokyo'];
-const MAX_FLAGS = 8;
-const IDLE_GO = 3; // seconds without a tap before a planned route just goes
+const MAX_FLAGS = 4; // a move is up to 4 flags, and the last one goes back in my gold
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game');
@@ -35,6 +35,7 @@ const screen = $('screen'), hud = $('hud'), dock = $('dock');
 const statusEl = $('status'), goBtn = $<HTMLButtonElement>('go'), undoBtn = $<HTMLButtonElement>('undo');
 const save = load();
 audio.music = save.music; audio.sound = save.sound;
+const LOCK = '<svg class="lock" viewBox="0 0 20 20" aria-label="Locked"><rect x="4" y="9" width="12" height="9"/><path d="M7 9V6a3 3 0 0 1 6 0v3"/></svg>';
 
 type Mode = 'title' | 'tour' | 'card' | 'play' | 'pause' | 'result' | 'credits';
 let mode: Mode = 'title';
@@ -42,10 +43,9 @@ let level: Level = LEVELS[0];
 let s: State = newGame(level);
 let attract = true; // the title screen has a bot playing behind it
 let mind: Mind = { rng: 7 };
-const ui: UiState = { selected: -1, slow: false, cursor: null, calls: new Map(), hint: null };
+const ui: UiState = { selected: -1, slow: false, cursor: null, calls: new Map(), hint: null, forecast: new Map() };
 let hintClock = 0;
 let flags: Pt[] = [];
-let idle = 0;
 let acc = 0;
 let endTimer = -1;
 let lastMe = 0, lastThem = 0;
@@ -127,28 +127,66 @@ function tourScreen() {
     const list = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.city === c);
     const open = list.some((x) => unlocked(x.i));
     const kinds = [...new Set(list.flatMap((x) => x.l.rivals.map((r) => r.kind)))];
-    return `<section class="city${open ? '' : ' is-locked'}">
+    const n = CITY_ORDER.indexOf(c) + 1;
+    return `<section class="city${open ? '' : ' is-locked'}" data-city="${c}">
+      <div class="city__pin">Stop ${n} of ${CITY_ORDER.length}</div>
+      <div class="city__map" data-map="${c}"></div>
       <div class="city__icon" data-kinds="${kinds.join(',')}"></div>
       <h2>${CITY_NAME[c]}</h2>
       <p>${CITY_BLURB[c]}</p>
-      ${open ? '' : `<div class="city__stamp">Clear ${CITY_NAME[CITY_ORDER[CITY_ORDER.indexOf(c) - 1]]} to fly here</div>`}
+      ${open ? '' : `<div class="city__stamp">${LOCK} Play to unlock</div>`}
       <div class="city__levels"${open ? '' : ' hidden'}>${list.map(({ l, i }) => {
         const st = save.stars[l.id] ?? 0;
-        return `<button class="btn lvl" data-level="${i}" ${unlocked(i) ? '' : 'disabled'}>${l.name.replace(CITY_NAME[c] + ' ', '')}<span>${unlocked(i) ? starText(st) : 'locked'}</span></button>`;
+        return `<button class="btn lvl" data-level="${i}" ${unlocked(i) ? '' : 'disabled'}>${l.name.replace(CITY_NAME[c] + ' ', '')}<span>${unlocked(i) ? starText(st) : LOCK}</span></button>`;
       }).join('')}</div>
     </section>`;
   }).join('');
   show(`<div class="tour">
     <div class="tour__head"><button class="btn btn--icon" id="back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M13 3l-7 7 7 7"/></svg></button><h1>World tour</h1></div>
-    <div class="cities">${cities}</div>
+    <div class="cities" id="cities">${cities}</div>
+    <div class="route__nav">
+      <button class="btn btn--icon" id="prev" aria-label="Previous city"><svg viewBox="0 0 20 20"><path d="M13 3l-7 7 7 7"/></svg></button>
+      <span class="route__count" id="count"></span>
+      <button class="btn btn--icon" id="next" aria-label="Next city"><svg viewBox="0 0 20 20"><path d="M7 3l7 7-7 7"/></svg></button>
+    </div>
   </div>`);
+  // a postcard of each city's real streets
+  screen.querySelectorAll<HTMLElement>('[data-map]').forEach((el) => {
+    const cv = paintCity(cityMap(el.dataset.map as CityId), 12, 1, 0);
+    el.appendChild(cv);
+  });
+  // the route runs sideways: start on the city I am up to, wheel and arrows move along it
+  const track = $('cities');
+  const here = CITY_ORDER.findIndex((c) => LEVELS.some((l, i) => l.city === c && unlocked(i) && !save.stars[l.id]));
+  const at = here < 0 ? CITY_ORDER.length - 1 : here;
+  const card = track.children[at] as HTMLElement | undefined;
+  card?.classList.add('is-here');
+  requestAnimationFrame(() => { if (card) track.scrollLeft = card.offsetLeft - (track.clientWidth - card.offsetWidth) / 2; });
+  track.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { track.scrollBy({ left: ev.deltaY * 1.5 }); ev.preventDefault(); } }, { passive: false });
+  const count = () => {
+    const mid = track.scrollLeft + track.clientWidth / 2;
+    let k = 0, bd = Infinity;
+    [...track.children].forEach((el, i) => { const e = el as HTMLElement, d = Math.abs(e.offsetLeft + e.offsetWidth / 2 - mid); if (d < bd) { bd = d; k = i; } });
+    $('count').textContent = `${CITY_NAME[CITY_ORDER[k]]}, stop ${k + 1} of ${CITY_ORDER.length}`;
+    // no way back from the first stop, no way on from the last
+    $('prev').style.visibility = k === 0 ? 'hidden' : '';
+    $('next').style.visibility = k === CITY_ORDER.length - 1 ? 'hidden' : '';
+  };
+  track.addEventListener('scroll', count, { passive: true });
+  requestAnimationFrame(() => requestAnimationFrame(count));
+  const page = (d: number) => { const w = (track.children[0] as HTMLElement).offsetWidth + 28; track.scrollBy({ left: d * w, behavior: 'smooth' }); };
+  on('#prev', () => page(-1));
+  on('#next', () => page(1));
   screen.querySelectorAll<HTMLElement>('.city__icon').forEach((el) => el.dataset.kinds!.split(',').forEach((k, i) => el.appendChild(View.icon(k as Kind, 40, i + 3))));
   on('#back', titleScreen);
   if (keyed) {
     const next = LEVELS.findIndex((l, i) => unlocked(i) && !save.stars[l.id]);
     screen.querySelector<HTMLElement>(`[data-level="${next < 0 ? 0 : next}"]`)?.focus();
   }
-  screen.querySelectorAll<HTMLElement>('[data-level]').forEach((el) => el.addEventListener('click', () => { audio.unlock(); audio.click(); cardScreen(Number(el.dataset.level)); }));
+  screen.querySelectorAll<HTMLElement>('[data-level]').forEach((el) => el.addEventListener('click', (ev) => {
+    lastPress = { t: performance.now(), x: ev.clientX, y: ev.clientY }; // it is a press too, for the double-tap guard
+    audio.unlock(); audio.click(); cardScreen(Number(el.dataset.level));
+  }));
 }
 
 function cardScreen(i: number) {
@@ -159,13 +197,12 @@ function cardScreen(i: number) {
   const kinds = [...new Set(level.rivals.map((r) => r.kind))];
   const first = i === 0;
   show(`<div class="card">
-    <small>Stop ${(i % 4) + 1} of 4</small>
     <h1>${level.name}</h1>
     <p class="gag">${level.gag}</p>
     <div class="rules">${kinds.map((k) => `<div class="rule"><span data-icon="${k}"></span><div><b>${NAMES[k]}.</b> ${RULES[k]}</div></div>`).join('')}</div>
-    ${first ? '<p>Tap a Cybercab, then tap the street to drop flags. Get back to the gold and the loop is mine, riders included. Old cabs that touch my trail cut it.</p>' : ''}
-    <p><b>First to ${level.target} riders wins.</b> Riders who wait too long walk off, and that counts for the old cabs. So does every cut.</p>
-    <div class="row"><button class="btn" id="drive">Drive</button><button class="btn btn--plain" id="levels">Levels</button></div>
+    ${first ? '<p>Tap a Cybercab, drop up to 4 flags. A flag in my gold sends it.</p><p>If they touch my line, that cab is wrecked.</p><p>Blue is theirs. Drive over their trail to snap it.</p>' : ''}
+    <p><b>First to ${level.target} riders.</b></p>
+    <div class="row"><button class="btn" id="drive">Drive</button><button class="btn btn--plain" id="levels">Back</button></div>
   </div>`);
   screen.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => el.appendChild(View.icon(el.dataset.icon as Kind, 44, 5)));
   on('#drive', () => { mode = 'play'; show(''); hud.hidden = false; dock.hidden = false; refreshDock(); });
@@ -206,7 +243,7 @@ function resultScreen() {
       <div class="bar bar--me"><span>Me</span><i style="--w:${pct(s.served)}%"></i><b data-count="${s.served}">0</b></div>
       <div class="bar bar--them"><span>Them</span><i style="--w:${pct(s.stolen)}%"></i><b data-count="${s.stolen}">0</b></div>
     </div>
-    <p class="fine">Theirs: ${s.taken} picked up, ${s.walked} walked off waiting, ${s.cutLost} from cut trails.${won && stars < 3 ? ` Three stars if they get ${level.stars[0]} or fewer.` : ''}</p>
+    <p class="fine">Theirs: ${s.taken} picked up, ${s.walked} walked off waiting. Wrecked: ${s.wrecked}.${won && stars < 3 ? ` Three stars if they get ${level.stars[0]} or fewer.` : ''}</p>
     ${!newBest && best && best !== stars ? `<p class="best">Best ${[1, 2, 3].map((k) => `<i class="${k <= best ? '' : 'off'}">★</i>`).join('')}</p>` : ''}
     <div class="row">
       ${next >= 0 ? '<button class="btn btn--big" id="next">Next</button>' : ''}
@@ -231,7 +268,7 @@ function finaleScreen() {
   const total = LEVELS.reduce((n, l) => n + (save.stars[l.id] ?? 0), 0);
   show(`<div class="card result">
     <small>World tour done</small>
-    <h1>Five cities. Every block mine.</h1>
+    <h1>Six cities. Every block mine.</h1>
     <div class="stars"><span class="on" style="animation-delay:.3s">★</span><b class="total">${total} of ${LEVELS.length * 3}</b></div>
     <p class="gag">The old cabs have formed a union. I have formed a slightly larger union.</p>
     <p class="fine">${total < LEVELS.length * 3 ? 'Some stops still have a star or two left in them.' : 'Every star. The taxis would like a word.'}</p>
@@ -273,7 +310,7 @@ function startAttract() {
 function begin(l: Level) {
   attract = false;
   s = newGame(l);
-  flags = []; idle = 0; acc = 0; endTimer = -1; lastMe = 0; lastThem = 0; clearBoard();
+  flags = []; acc = 0; endTimer = -1; lastMe = 0; lastThem = 0; clearBoard();
   ui.selected = -1; ui.slow = false; ui.calls.clear(); ui.cursor = null;
   ui.hint = LEVELS.indexOf(l) === 0 ? { cab: s.cabs[0].id, pts: [], pulse: true } : null;
   hintClock = 0;
@@ -294,7 +331,7 @@ function select(id: number) {
   if (s.phase !== 'play') return;
   if (ui.selected === id) return finish();
   if (ui.selected >= 0) finish(false);
-  ui.selected = id; ui.slow = true; flags = []; idle = 0;
+  ui.selected = id; ui.slow = true; flags = [];
   before = (s.cabs.find((c) => c.id === id)?.path ?? []).map((w) => ({ ...w }));
   hold(s, id, true);
   if (ui.hint) ui.hint.pulse = false;
@@ -302,9 +339,11 @@ function select(id: number) {
   refreshDock();
 }
 
-function finish(sound = true) {
+/** Lets the selected cab go. With cancel, any flags I dropped are taken back and it carries on as before. */
+function finish(sound = true, cancel = false) {
   if (ui.selected < 0) return;
-  if (sound && flags.length) audio.go();
+  if (cancel && flags.length) { const cab = s.cabs.find((c) => c.id === ui.selected); if (cab && !cab.air) cab.path = before.map((w) => ({ ...w })); }
+  else if (sound && flags.length) audio.go();
   hold(s, ui.selected, false);
   ui.selected = -1; ui.slow = false; flags = [];
   refreshDock();
@@ -317,11 +356,27 @@ function addFlag(p: Pt) {
   // keep the raw tap: a tap on a roof is how a Roadster is told to hop
   const q = snap(s, p), last = flags[flags.length - 1];
   if (last && Math.hypot(snap(s, last).x - q.x, snap(s, last).y - q.y) < 0.5) return;
+  // a roof tap snaps to the street, except for a Roadster, which hops over it
+  const hop = cab.roadster && cab.hops > 0 && !!s.map.blocked[Math.floor(p.y) * s.w + Math.floor(p.x)];
+  const home = !hop && !!s.owned[Math.floor(q.y) * s.w + Math.floor(q.x)];
+  // a move has to leave my gold: from home, the first flag goes outside it
+  if (!flags.length && home && s.owned[cab.cell]) {
+    statusEl.textContent = 'First flag goes outside my gold.'; statusHold = 1.8;
+    view.float(q.x, q.y, 'Outside', '#a8740c');
+    audio.undo();
+    return;
+  }
+  // the last flag of a move has to go home: a tap outside my gold is refused
+  if (flags.length === MAX_FLAGS - 1 && !home) {
+    statusEl.textContent = 'Last flag goes in my gold.'; statusHold = 1.8;
+    view.float(q.x, q.y, 'In the gold', '#a8740c');
+    audio.undo();
+    return;
+  }
   flags.push({ x: p.x, y: p.y });
   command(s, cab.id, flags);
-  idle = 0;
   audio.flag(flags.length - 1);
-  if (flags.length >= MAX_FLAGS) finish();
+  if (home) return finish(); // a flag in my gold means go
   refreshDock();
 }
 
@@ -331,7 +386,6 @@ function undo() {
   const cab = s.cabs.find((c) => c.id === ui.selected);
   if (flags.length) command(s, ui.selected, flags);
   else if (cab && !cab.air) cab.path = before.map((w) => ({ ...w })); // nothing planned: back to what it was doing
-  idle = 0;
   audio.undo();
   refreshDock();
 }
@@ -358,9 +412,8 @@ function tapBoard(p: Pt) {
     const ownCell = !!me && Math.floor(p.x) + Math.floor(p.y) * s.w === me.cell;
     const roofHop = !!me && me.roadster && me.hops > 0 && !!s.map.blocked[Math.floor(p.x) + Math.floor(p.y) * s.w];
     if (!roofHop && dist(ui.selected) < (flags.length || !ownCell ? Math.max(0.5, 10 / view.cs) : reach)) {
-      // with flags down, tapping the cab means "and back here", which is how a loop closes
-      if (flags.length) addFlag(p);
-      return finish();
+      // tapping the selected cab again puts it down: any flags not sent home are taken back
+      return finish(false, true);
     }
     // before the first flag a tap on another cab switches to it; after that every tap is a flag
     if (!flags.length && near >= 0 && near !== ui.selected && best < reach) return select(near);
@@ -373,16 +426,16 @@ function tapBoard(p: Pt) {
 
 function refreshDock() {
   const sel = ui.selected >= 0;
-  goBtn.hidden = !sel || !flags.length;
+  goBtn.hidden = true; // a flag in my gold is the go
   undoBtn.hidden = !sel || !flags.length;
   statusEl.classList.toggle('is-slow', sel);
   const narrow = innerWidth < 620;
   statusEl.textContent = !sel ? (ui.hint?.pulse ? 'Tap the circled Cybercab.' : 'Tap a Cybercab.')
     : !flags.length && s.cabs.find((c) => c.id === ui.selected)?.roadster && (s.cabs.find((c) => c.id === ui.selected)?.hops ?? 0) > 0
       ? (narrow ? 'Street, or a roof to hop.' : 'Roadster. Tap the street, or a roof to hop over it.')
-    : !flags.length ? (narrow ? 'Slow mo. Tap the street.' : 'Slow motion. Tap the street to drop a flag.')
-    : flags.length >= MAX_FLAGS ? 'That is enough flags.'
-    : narrow ? `Flag ${flags.length}.` : `Flag ${flags.length}. Another, or Go.`;
+    : !flags.length ? (narrow ? 'Up to 4 flags. End in gold.' : 'Up to 4 flags. The last one in my gold, and I go.')
+    : flags.length === MAX_FLAGS - 1 ? (narrow ? 'Last one: my gold.' : 'Last flag goes in my gold.')
+    : narrow ? `Flag ${flags.length} of 4.` : `Flag ${flags.length} of 4. A flag in my gold and I go.`;
 }
 
 function refreshHud() {
@@ -426,7 +479,6 @@ function events() {
         view.shake();
         const r = s.rivals.find((k) => k.id === e.rival);
         if (r) { const p = rivalPos(r); view.bubble(p.x, p.y, cutLine(e.kind), r.id); }
-        soon(() => view.float(e.x, e.y + 1.4, '+1 for them', '#4a5a80', true), 600); // below and after the rival's line, not on top of it
         if (!attract) { audio.cut(); audio.honk(e.kind); }
         break;
       }
@@ -469,8 +521,13 @@ function events() {
         if (!attract) audio.polite();
         break;
       case 'rivalLand':
-        view.float(e.x, e.y, 'Claimed', '#4a5a80', true);
-        if (!attract) audio.claim();
+        view.float(e.x, e.y, e.mine ? `Took ${e.mine} of mine` : 'Claimed', '#4a5a80', true);
+        if (e.riders) soon(() => view.float(e.x, e.y + 1.4, `+${e.riders} for them`, '#4a5a80', true), 500);
+        if (!attract) { audio.claim(); if (e.mine) view.shake(); }
+        break;
+      case 'snip':
+        view.float(e.x, e.y, 'Snip', '#1d8f78', true);
+        if (!attract) audio.undo();
         break;
       case 'stolen':
         if (e.kind) { view.bubble(e.x, e.y, stolenLine(e.kind), e.rival); if (!attract) audio.stolen(); }
@@ -527,7 +584,6 @@ canvas.addEventListener('pointerdown', (ev) => {
   keyed = false;
   tapBoard(view.toBoard(ev.clientX, ev.clientY));
 });
-goBtn.addEventListener('click', () => { audio.unlock(); finish(); });
 undoBtn.addEventListener('click', () => { audio.unlock(); undo(); });
 $('pause').addEventListener('click', () => { audio.unlock(); audio.click(); pauseScreen(); });
 
@@ -548,7 +604,7 @@ addEventListener('keydown', (ev) => {
     if (move[k]) { cursorMove(...move[k]); ev.preventDefault(); return; }
     if (k === 'Enter' && ui.cursor) { tapBoard(ui.cursor); ev.preventDefault(); return; }
     if (k === 'Tab') { nextCab(); ev.preventDefault(); return; }
-    if (k === ' ') { finish(); ev.preventDefault(); return; }
+    if (k === ' ') { finish(false, true); ev.preventDefault(); return; }
     if (k === 'Backspace' || k === 'z') { undo(); ev.preventDefault(); return; }
     if (k === 'Escape' || k === 'p') { pauseScreen(); return; }
   } else if (k === 'Escape') {
@@ -574,7 +630,7 @@ function pollPad(dt: number) {
     if ((ax || ay) && padMove <= 0) { cursorMove(ax, ay); padMove = 0.12; }
     if (pressed(0) && ui.cursor) tapBoard(ui.cursor);
     if (pressed(1)) undo();
-    if (pressed(2)) finish();
+    if (pressed(2)) finish(false, true);
     if (pressed(5)) nextCab();
     if (pressed(9)) pauseScreen();
   } else {
@@ -591,16 +647,17 @@ function pollPad(dt: number) {
 // ---------- frame loop ----------
 
 let last = performance.now();
+let fcState: State | null = null, fcTick = 0;
 function frame(now: number) {
   const real = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   pollPad(real);
   const running = (mode === 'play' || attract) && s.phase === 'play' && mode !== 'pause';
   if (running) {
-    if (ui.selected >= 0) { idle += real; if (idle > IDLE_GO && flags.length) finish(); }
     acc += real * timeScale * (ui.slow ? B.slowmo : 1);
     while (acc >= DT) {
       acc -= DT;
+      remember();
       if (attract) act(s, 'smart', mind);
       step(s);
       events();
@@ -612,6 +669,8 @@ function frame(now: number) {
       while (fakeClock >= sd) { fakeClock -= sd; onStep(fakeStep++, 0); }
     }
   }
+  // the old taxis' next few seconds, redrawn a few times a second (and at once for a new game)
+  if (s !== fcState || s.tick - fcTick >= 6 || s.tick < fcTick) { fcState = s; fcTick = s.tick; ui.forecast = s.phase === 'play' ? forecast(s, B.forecast) : new Map(); }
   if (endTimer > 0 && mode === 'play') { endTimer -= real; if (endTimer <= 0) { hud.hidden = true; dock.hidden = true; resultScreen(); } }
   if (!attract) refreshHud();
   if (ui.hint && mode === 'play' && (hintClock -= real) <= 0) { // refresh the suggested first loop every few seconds
@@ -623,16 +682,43 @@ function frame(now: number) {
       ui.hint.pts = pts ? preview(s, c.id, pts) : [];
     }
   }
-  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.7 : 1);
+  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.85 : 1);
   audio.thin = ui.slow && mode === 'play';
   audio.tension = !attract && mode === 'play' && s.phase === 'play' && s.stolen >= s.level.target - 3;
   audio.ahead = attract || s.served >= s.stolen;
   audio.closing = !attract && mode === 'play' && s.phase === 'play' && s.served >= s.level.target - 2;
-  goBtn.style.setProperty('--t', String(Math.min(1, idle / IDLE_GO)));
   if (statusHold > 0 && (statusHold -= real) <= 0) refreshDock();
   ctx.clearRect(0, 0, innerWidth, innerHeight);
-  view.draw(s, ui, mode === 'pause' ? 0 : real * (ui.slow ? 0.5 : 1));
+  view.draw(between(running ? Math.min(1, acc / DT) : 1), ui, mode === 'pause' ? 0 : real * (ui.slow ? 0.5 : 1));
   requestAnimationFrame(frame);
+}
+
+// ---------- smooth motion between ticks ----------
+// In slow motion the sim ticks only a few times a second; the cars are drawn part way between the last two ticks.
+const prevCab = new Map<number, { x: number; y: number; h: number }>();
+const prevRival = new Map<number, Pt>();
+function remember() {
+  prevCab.clear(); prevRival.clear();
+  for (const c of s.cabs) prevCab.set(c.id, { x: c.x, y: c.y, h: c.heading });
+  for (const r of s.rivals) prevRival.set(r.id, rivalPos(r));
+}
+function between(a: number): State {
+  if (a >= 1 || (!prevCab.size && !prevRival.size)) return s;
+  const lerp = (p: number, q: number) => p + (q - p) * a;
+  const cabs = s.cabs.map((c) => {
+    const p = prevCab.get(c.id);
+    if (!p || Math.hypot(c.x - p.x, c.y - p.y) > 2) return c; // a new cab, or one that jumped: no smear
+    const dh = Math.atan2(Math.sin(c.heading - p.h), Math.cos(c.heading - p.h));
+    return { ...c, x: lerp(p.x, c.x), y: lerp(p.y, c.y), heading: p.h + dh * a };
+  });
+  const rivals = s.rivals.map((r) => {
+    const p = prevRival.get(r.id), q = rivalPos(r);
+    if (!p || Math.hypot(q.x - p.x, q.y - p.y) > 2) return r;
+    // put it at the blended point: a car sitting exactly on a cell with no move left to make
+    const x = lerp(p.x, q.x) - 0.5, y = lerp(p.y, q.y) - 0.5;
+    return { ...r, x, y, nx: x, ny: y, t: 0 };
+  });
+  return { ...s, cabs, rivals };
 }
 
 // a test hook: lets the browser test find the cabs and ask the bot for a good route

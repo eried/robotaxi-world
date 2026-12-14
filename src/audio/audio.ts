@@ -10,6 +10,9 @@ export type Word = 'taxi' | 'hey' | 'yay' | 'overhere' | 'oi';
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
+/** Slow motion: half tempo, same key, only kick, bass and tune, over a wobbling hum. */
+const SLOW = { tempo: 0.5, cutoff: 1400 };
+
 export class Audio {
   ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -89,19 +92,39 @@ export class Audio {
     return midi(root + 12 * octave + scale[deg % scale.length] + 12 * Math.floor(deg / scale.length));
   }
 
-  /** Planning: drop the lead and stabs so the street gets quiet. Tension: a low pad when the old cabs are close. */
+  /** Planning in slow motion: the music slows to half tempo and a hum drone comes in. */
   private thinned = false;
-  /** Planning: the music goes muffled, as if heard from inside the car, but keeps playing. */
+  private tempo = 1; // current tempo multiplier, glided in pump()
+  private drone: { stop: (t: number) => void } | null = null;
   set thin(on: boolean) {
     if (!this.ctx || on === this.thinned) return;
     this.thinned = on;
-    // muffled for a moment as the street goes slow, then open enough that the tune still carries
     const f = this.musicTone.frequency, t = this.ctx.currentTime;
     f.cancelScheduledValues(t);
-    if (on) { f.setTargetAtTime(1800, t, 0.12); f.setTargetAtTime(3400, t + 0.6, 0.35); }
-    else f.setTargetAtTime(18000, t, 0.3);
+    f.setTargetAtTime(on ? SLOW.cutoff : 18000, t, on ? 0.15 : 0.3);
+    this.drone?.stop(t);
+    this.drone = on ? this.startDrone() : null;
   }
   get thin() { return this.thinned; }
+
+  /** The hum under slow motion, built on the song's own root so it is always in key. */
+  private startDrone() {
+    const c = this.ctx!, t = c.currentTime, song = this.song, root = song ? song.root : 60;
+    const out = c.createGain(); out.gain.setValueAtTime(0.0001, t); out.connect(this.musicBus);
+    const oscs: OscillatorNode[] = [];
+    const osc = (type: OscillatorType, n: number, g: number, into: AudioNode = out) => {
+      const o = c.createOscillator(), gg = c.createGain();
+      o.type = type; o.frequency.value = midi(n); gg.gain.value = g;
+      o.connect(gg).connect(into); o.start(t); oscs.push(o); return o;
+    };
+    // a pure hum on root and fifth with a slow wobble, like a fridge in a quiet room
+    const trem = c.createGain(); trem.gain.value = 0.7; trem.connect(out);
+    osc('sine', root - 12, 0.6, trem); osc('sine', root - 5, 0.35, trem); osc('sine', root + 12, 0.06, trem);
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 4.5; lg.gain.value = 0.3;
+    lfo.connect(lg).connect(trem.gain); lfo.start(t); oscs.push(lfo);
+    out.gain.setTargetAtTime(0.2, t, 0.2);
+    return { stop: (at: number) => { out.gain.cancelScheduledValues(at); out.gain.setTargetAtTime(0.0001, at, 0.15); oscs.forEach((o) => o.stop(at + 1)); } };
+  }
   tension = false;
   /** I am level or ahead: the city's percussion joins. I am within 2 of winning: the hats double. */
   ahead = true;
@@ -265,7 +288,10 @@ export class Audio {
   private pump() {
     const c = this.ctx, song = this.song;
     if (!c || !song) return;
-    const sd = 60 / song.bpm / 4;
+    // slow motion glides the tempo down and back up again
+    this.tempo += ((this.thinned ? SLOW.tempo : 1) - this.tempo) * 0.2;
+    if (Math.abs(this.tempo - 1) < 0.002) this.tempo = 1;
+    const sd = 60 / song.bpm / 4 / this.tempo;
     // after a stall, skip what was missed instead of playing it all at once
     if (this.nextTime < c.currentTime - 0.05) this.nextTime = c.currentTime + 0.02;
     while (this.nextTime < c.currentTime + 0.12) {
@@ -283,6 +309,7 @@ export class Audio {
     const chord = s.chords[bar % s.chords.length];
     const at = (p: string) => p[i] === 'x' || p[i] === 'X';
     const loop = Math.floor(bar / 4) % 4, last = bar % 16 === 15;
+    if (this.thinned && !at(s.kick) && !(s.bass[i] && s.bass[i] !== '.' && s.bass[i] !== '-') && (s.lead[(bar % (s.lead.length / 16 | 0)) * 16 + i] ?? '.') === '.') return;
     // every fourth time round: a snare fill into the top
     if (last && i >= 12) { this.noise(t, 0.08, 0.22 + (i - 12) * 0.04, b, 'highpass', 1800); }
     if (s.perc && this.ahead && at(s.perc.pattern)) this.perc(s.perc.voice, t, b);

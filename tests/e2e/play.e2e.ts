@@ -4,15 +4,22 @@ import { expect, test, type Page } from '@playwright/test';
 
 type Tap = { x: number; y: number };
 
-async function nextPlan(page: Page): Promise<Tap[] | null> {
+/** A cab worth moving: at home, charged, nothing planned. Where to tap it, or null. */
+async function readyCab(page: Page): Promise<(Tap & { id: number }) | null> {
   return page.evaluate(() => {
     const g = (window as any).__game, s = g.state, v = g.view;
     const cab = s.cabs.find((c: any) => !c.path.length && !c.limp && s.owned[c.cell] && c.battery > 85);
-    if (!cab) return null;
-    const pts = g.plan(cab.id);
-    if (!pts) return null;
-    return [v.toScreen(cab.x, cab.y), ...pts.map((p: any) => v.toScreen(p.x, p.y))];
+    return cab ? { id: cab.id, ...v.toScreen(cab.x, cab.y) } : null;
   });
+}
+
+/** With the cab picked (and the game in slow motion), where to drop the flags, or null if nothing looks safe. */
+async function flagsFor(page: Page, id: number): Promise<Tap[] | null> {
+  return page.evaluate((id) => {
+    const g = (window as any).__game, v = g.view;
+    const pts = g.plan(id);
+    return pts ? pts.map((p: any) => v.toScreen(p.x, p.y)) : null;
+  }, id);
 }
 
 test('serve riders and clear New York 1 with taps', async ({ page }) => {
@@ -25,6 +32,8 @@ test('serve riders and clear New York 1 with taps', async ({ page }) => {
   await page.locator('#play').tap();
   await page.locator('[data-level="0"]').tap();
   await expect(page.locator('.card h1')).toHaveText('New York 1');
+  // a player reads the card before tapping Drive; a tap within 350 ms on the same spot is a double tap and is ignored
+  await page.waitForTimeout(400);
   await page.locator('#drive').tap();
   await expect(page.locator('#hud')).toBeVisible();
 
@@ -37,18 +46,24 @@ test('serve riders and clear New York 1 with taps', async ({ page }) => {
   console.log(`fps ${fps.toFixed(1)}`);
   expect(fps).toBeGreaterThan(30);
 
-  await page.evaluate(() => { (window as any).__game.timeScale = 4; });
+  // 3x, not faster: the player looks every 250 ms of real time, so a faster game makes it slower to send cabs than a person
+  await page.evaluate(() => { (window as any).__game.timeScale = 3; });
   let routes = 0;
   for (let i = 0; i < 400; i++) {
     const mode = await page.evaluate(() => (window as any).__game.state.phase);
     if (mode !== 'play') break;
-    const plan = await nextPlan(page);
-    if (plan) {
-      // a cab left selected with no flags would take my first tap as "done"; Space clears it like a player would
+    const cab = await readyCab(page);
+    if (cab) {
+      // a cab left selected would take my first tap as "put it down"; Space clears it like a player would
       if (await page.evaluate(() => (window as any).__game.ui.selected >= 0)) await page.keyboard.press(' ');
-      for (const p of plan) await page.touchscreen.tap(p.x, p.y);
-      await page.locator('#go').tap({ timeout: 2000 }).catch(() => {});
-      routes++;
+      // like a player: pick the cab first, which slows the game, then plan from what the board shows now
+      await page.touchscreen.tap(cab.x, cab.y);
+      const flags = await flagsFor(page, cab.id);
+      if (flags) {
+        // the plan's last flag is in my gold, which sends the cab: there is no Go button
+        for (const p of flags) await page.touchscreen.tap(p.x, p.y);
+        routes++;
+      } else await page.keyboard.press(' ');
     }
     await page.waitForTimeout(250);
   }
