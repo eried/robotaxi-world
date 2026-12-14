@@ -14,6 +14,7 @@ export class Audio {
   ctx: AudioContext | null = null;
   private master!: GainNode;
   private musicBus!: GainNode;
+  private musicTone!: BiquadFilterNode;
   private sfxBus!: GainNode;
   private noiseBuf!: AudioBuffer;
   music = true;
@@ -38,7 +39,9 @@ export class Audio {
       this.master.connect(comp).connect(c.destination);
       this.musicBus = c.createGain();
       this.sfxBus = c.createGain();
-      this.musicBus.connect(this.master);
+      this.musicTone = c.createBiquadFilter();
+      this.musicTone.type = 'lowpass'; this.musicTone.frequency.value = 18000;
+      this.musicBus.connect(this.musicTone).connect(this.master);
       this.sfxBus.connect(this.master);
       this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
@@ -84,7 +87,14 @@ export class Audio {
   }
 
   /** Planning: drop the lead and stabs so the street gets quiet. Tension: a low pad when the old cabs are close. */
-  thin = false;
+  private thinned = false;
+  /** Planning: the music goes muffled, as if heard from inside the car, but keeps playing. */
+  set thin(on: boolean) {
+    if (!this.ctx || on === this.thinned) return;
+    this.thinned = on;
+    this.musicTone.frequency.setTargetAtTime(on ? 900 : 18000, this.ctx.currentTime, on ? 0.15 : 0.3);
+  }
+  get thin() { return this.thinned; }
   tension = false;
 
   /** A frequency for a rider's voice: a tone of the chord playing at that moment, in a speaking range. */
@@ -274,15 +284,17 @@ export class Audio {
       const n = s.root - 24 + chord[0] + [0, chord[1], chord[2], 12, 10][Number(bn)];
       this.tone(t, midi(n), sd * len * 0.95, s.bassWave, 0.32, b, undefined, 700);
     }
-    if (!this.thin && at(s.stab)) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root + chord[0] + n), sd * 1.6, 'triangle', 0.07, b, undefined, 2200);
+    if (at(s.stab)) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root + chord[0] + n), sd * 1.6, 'triangle', 0.07, b, undefined, 2200);
     const lead = s.lead[(bar % (s.lead.length / 16 | 0)) * 16 + i] ?? '.';
     // the third time round the lead goes up an octave; the fourth it rests for two bars
-    if (!this.thin && lead !== '.' && lead !== '-' && !(loop === 3 && bar % 4 < 2)) {
+    if (lead !== '.' && lead !== '-' && !(loop === 3 && bar % 4 < 2)) {
       let len = 1;
       const li = (bar % (s.lead.length / 16 | 0)) * 16 + i;
       while (s.lead[li + len] === '-') len++;
       const deg = parseInt(lead, 36);
-      const n = s.root + 12 + s.scale[deg % s.scale.length] + 12 * Math.floor(deg / s.scale.length) + (loop === 2 ? 12 : 0);
+      const base = s.root + 12 + s.scale[deg % s.scale.length] + 12 * Math.floor(deg / s.scale.length);
+      const bright = s.leadVoice === 'whistle' || s.leadVoice === 'chip' || s.leadVoice === 'pluck';
+      const n = loop === 2 && !bright && base + 12 <= 84 ? base + 12 : base; // the third time round, up an octave if it stays sweet
       this.leadNote(s, t, midi(n), sd * len);
     }
   }

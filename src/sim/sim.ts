@@ -313,6 +313,14 @@ function enclosed(s: State): number[] {
   return out;
 }
 
+/** A free street in my land for a new car: at least 2 cells from every car, or failing that any free one. */
+function parking(s: State, from: number): number {
+  const ok = (i: number, gap: number) => !!s.owned[i] && !s.map.blocked[i] &&
+    s.cabs.every((k) => Math.hypot((i % s.w) + 0.5 - k.x, Math.floor(i / s.w) + 0.5 - k.y) >= gap);
+  const far = nearest(s.w, s.h, from, (i) => ok(i, 2));
+  return far >= 0 && ok(far, 2) ? far : nearest(s.w, s.h, from, (i) => ok(i, 1));
+}
+
 function capture(s: State, c: Cab) {
   const { owned, trail, rivalLand } = s;
   const cells: number[] = [];
@@ -330,16 +338,14 @@ function capture(s: State, c: Cab) {
     s.sincePop -= B.cab.popEvery;
     if (s.cabs.length < B.cab.max) {
       // the new cab parks on a free street in my land, next to the one that earned it
-      const taken = new Set(s.cabs.map((k) => k.cell));
-      const spot = nearest(s.w, s.h, c.cell, (i) => i !== c.cell && !taken.has(i) && !!s.owned[i] && !s.map.blocked[i]);
+      const spot = parking(s, c.cell);
       const k = spot >= 0 ? addCab(s, (spot % s.w) + 0.5, Math.floor(spot / s.w) + 0.5) : addCab(s, c.x, c.y);
       s.events.push({ type: 'pop', cab: k.id, x: k.x, y: k.y });
     }
   }
   if (got.length >= B.roadster.riders && s.roadsters < B.roadster.perLevel) {
     s.roadsters++;
-    const taken = new Set(s.cabs.map((k) => k.cell));
-    const spot = nearest(s.w, s.h, c.cell, (i) => i !== c.cell && !taken.has(i) && !!s.owned[i] && !s.map.blocked[i]);
+    const spot = parking(s, c.cell);
     const r = spot >= 0 ? addCab(s, (spot % s.w) + 0.5, Math.floor(spot / s.w) + 0.5) : addCab(s, c.x, c.y);
     r.roadster = true; r.hops = B.roadster.hops;
     s.events.push({ type: 'roadster', cab: r.id, x: r.x, y: r.y });

@@ -1450,7 +1450,7 @@
    "id": "tokyo4",
    "city": "tokyo",
    "name": "Tokyo 4",
-   "gag": "The last stop. The timetable, the black cabs and one tuk-tuk that has no idea where it is.",
+   "gag": "The last stop. Everyone I beat on the way came along for a rematch.",
    "seed": 150468,
    "target": 18,
    "timeLimit": 300,
@@ -1570,6 +1570,14 @@
       31,
       21
      ]
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      12
+     ],
+     "dir": 0
     }
    ]
   }

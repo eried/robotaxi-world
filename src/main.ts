@@ -70,6 +70,7 @@ addEventListener('resize', resize);
 
 function show(html: string, dim = true) {
   screen.innerHTML = html;
+  screen.classList.remove('is-title');
   screen.classList.toggle('is-dim', dim && html !== '');
   if (!keyed) return;
   const first = screen.querySelector<HTMLElement>('button:not([disabled]):not(#back)');
@@ -95,6 +96,7 @@ function titleScreen() {
     <div class="fine">Fan-made concept. Not affiliated with Tesla.</div>
     <div class="title__cars" id="tcars"></div>
   </div>`, false);
+  screen.classList.add('is-title');
   $('tcars').append(View.icon('cab', 110, 4), View.icon('yellow', 64, 2));
   on('#play', tourScreen);
   on('#credits', creditsScreen);
@@ -112,7 +114,8 @@ function tourScreen() {
       <div class="city__icon" data-kinds="${kinds.join(',')}"></div>
       <h2>${CITY_NAME[c]}</h2>
       <p>${CITY_BLURB[c]}</p>
-      <div class="city__levels">${list.map(({ l, i }) => {
+      ${open ? '' : `<div class="city__stamp">Clear ${CITY_NAME[CITY_ORDER[CITY_ORDER.indexOf(c) - 1]]} to fly here</div>`}
+      <div class="city__levels"${open ? '' : ' hidden'}>${list.map(({ l, i }) => {
         const st = save.stars[l.id] ?? 0;
         return `<button class="btn lvl" data-level="${i}" ${unlocked(i) ? '' : 'disabled'}>${l.name.replace(CITY_NAME[c] + ' ', '')}<span>${unlocked(i) ? starText(st) : 'locked'}</span></button>`;
       }).join('')}</div>
@@ -171,23 +174,51 @@ function resultScreen() {
   mode = 'result';
   const i = LEVELS.indexOf(level), won = s.phase === 'won';
   const stars = won ? starsFor(s) : 0;
-  if (won && stars > (save.stars[level.id] ?? 0)) { save.stars[level.id] = stars; store(save); }
+  const best = save.stars[level.id] ?? 0, newBest = won && stars > best;
+  if (newBest) { save.stars[level.id] = stars; store(save); }
+  if (won && i === LEVELS.length - 1) return finaleScreen();
   const next = i + 1 < LEVELS.length && won ? i + 1 : -1;
-  show(`<div class="card">
+  const pct = (n: number) => Math.min(100, (n / level.target) * 100);
+  show(`<div class="card result">
     <small>${won ? 'Cleared' : 'Not this time'}</small>
     <h1>${won ? pick(RESULT.won) : RESULT.lost[s.why ?? 'race']}</h1>
-    ${won ? `<div class="stars">${[1, 2, 3].map((k) => `<span class="${k <= stars ? 'on' : ''}" style="animation-delay:${0.2 + k * 0.25}s">★</span>`).join('')}</div>` : ''}
-    <p>I served ${s.served}. The old cabs got ${s.stolen}: ${s.taken} picked up, ${s.walked} walked off waiting, ${s.cutLost} from cut trails.</p>
-    <p>${won && stars < 3 ? `Three stars if they get ${level.stars[0]} or fewer.` : ''}</p>
+    ${won ? `<div class="stars">${[1, 2, 3].map((k) => `<span class="${k <= stars ? 'on' : ''}" style="animation-delay:${0.9 + k * 0.25}s">★</span>`).join('')}${newBest && best ? '<b class="stamp">New best</b>' : ''}</div>` : ''}
+    <div class="bars">
+      <div class="bar bar--me"><span>Me</span><i style="--w:${pct(s.served)}%"></i><b data-count="${s.served}">0</b></div>
+      <div class="bar bar--them"><span>Them</span><i style="--w:${pct(s.stolen)}%"></i><b data-count="${s.stolen}">0</b></div>
+    </div>
+    <p class="fine">Theirs: ${s.taken} picked up, ${s.walked} walked off waiting, ${s.cutLost} from cut trails.${won && stars < 3 ? ` Three stars if they get ${level.stars[0]} or fewer.` : ''}${!newBest && best ? ` Best: ${'★'.repeat(best)}` : ''}</p>
     <div class="row">
-      ${next >= 0 ? '<button class="btn" id="next">Next</button>' : ''}
+      ${next >= 0 ? '<button class="btn btn--big" id="next">Next</button>' : ''}
       <button class="btn ${next >= 0 ? 'btn--plain' : ''}" id="retry">Retry</button>
       <button class="btn btn--plain" id="levels">Levels</button>
     </div>
   </div>`);
-  if (won) for (let k = 1; k <= stars; k++) setTimeout(() => audio.star(k), 200 + k * 250);
+  // count the two totals up together, ticking as they go
+  screen.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
+    const to = Number(el.dataset.count);
+    for (let n = 1; n <= to; n++) setTimeout(() => { el.textContent = String(n); if (el.closest('.bar--me')) audio.flag(Math.min(9, n >> 1)); }, 150 + n * (700 / Math.max(1, to)));
+  });
+  if (won) for (let k = 1; k <= stars; k++) setTimeout(() => audio.star(k), 900 + k * 250);
+  if (newBest && best) setTimeout(() => audio.roadster(), 1800);
   on('#next', () => cardScreen(next));
   on('#retry', () => cardScreen(i));
+  on('#levels', tourScreen);
+}
+
+function finaleScreen() {
+  mode = 'result';
+  const total = LEVELS.reduce((n, l) => n + (save.stars[l.id] ?? 0), 0);
+  show(`<div class="card result">
+    <small>World tour done</small>
+    <h1>Five cities. Every block mine.</h1>
+    <div class="stars"><span class="on" style="animation-delay:.3s">★</span><b class="total">${total} of ${LEVELS.length * 3}</b></div>
+    <p class="gag">The old cabs have formed a union. I have formed a slightly larger union.</p>
+    <p class="fine">${total < LEVELS.length * 3 ? 'Some stops still have a star or two left in them.' : 'Every star. The taxis would like a word.'}</p>
+    <div class="row"><button class="btn btn--big" id="credits">Credits</button><button class="btn btn--plain" id="levels">Levels</button></div>
+  </div>`);
+  audio.win();
+  on('#credits', creditsScreen);
   on('#levels', tourScreen);
 }
 
@@ -371,7 +402,7 @@ function events() {
       case 'roadster':
         view.pop(e.cab);
         view.float(e.x, e.y, 'Roadster!', '#4f7fae', true);
-        setTimeout(() => view.bubble(e.x, e.y, `Tap a roof to hop over it. ${B.roadster.hops} hops.`), 500);
+        if (!attract) { statusEl.textContent = `Roadster! Select it, then tap a roof to hop. ${B.roadster.hops} hops.`; statusHold = 4; }
         if (!attract) audio.roadster();
         break;
       case 'fly':
@@ -430,6 +461,8 @@ let fakeStep = 0, fakeClock = 0; // keeps riders waving before sound is unlocked
 
 // ---------- input ----------
 
+// the title sits over the canvas, so any first touch anywhere unlocks sound and starts the title song
+document.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pauseScreen(); audio.sleep(true); } else audio.sleep(false);
 });

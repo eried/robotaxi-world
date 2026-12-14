@@ -7,7 +7,7 @@ import { paintCity } from './board';
 import { blob, box, circle, crayon, hatch, HAND, INK, jit, line, rect, UI } from './sketch';
 
 type Pt = { x: number; y: number };
-interface Floater { x: number; y: number; text: string; life: number; color: string; big?: boolean }
+interface Floater { x: number; y: number; text: string; life: number; color: string; big?: boolean; wait: number; stack: number }
 interface Bubble { x: number; y: number; text: string; life: number; follow?: number }
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; color: string; spin: number; size: number }
 interface Puff { x: number; y: number; r: number; life: number }
@@ -74,7 +74,12 @@ export class View {
 
   // ---------- things the game tells the view about ----------
 
-  float(x: number, y: number, text: string, color = INK, big = false) { this.floats.push({ x, y, text, life: big ? 1.8 : 1.3, color, big }); }
+  /** Floating labels near the same spot queue up: each waits a beat and sits a line higher, so a big capture reads in order. */
+  float(x: number, y: number, text: string, color = INK, big = false) {
+    const near = this.floats.filter((f) => Math.hypot(f.x - x, f.y - y) < 2.5 && f.life > 0.4);
+    const stack = near.length ? Math.max(...near.map((f) => f.stack)) + 1 : 0;
+    this.floats.push({ x, y, text, life: big ? 1.8 : 1.3, color, big, wait: stack * 0.35, stack });
+  }
   bubble(x: number, y: number, text: string, follow?: number) {
     this.bubbles = this.bubbles.filter((b) => b.follow === undefined || b.follow !== follow);
     this.bubbles.push({ x, y, text, life: 2.6, follow });
@@ -460,11 +465,12 @@ export class View {
 
   private floaters(dt: number) {
     const { ctx, cs } = this;
-    this.floats = this.floats.filter((f) => (f.life -= dt) > 0);
+    this.floats = this.floats.filter((f) => (f.wait > 0 ? ((f.wait -= dt), true) : (f.life -= dt) > 0));
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const f of this.floats) {
+      if (f.wait > 0) continue;
       const max = f.big ? 1.8 : 1.3, age = max - f.life;
-      const at = this.toScreen(f.x, f.y), y = at.y - cs * 0.6 - age * cs * 1.2;
+      const at = this.toScreen(f.x, f.y), y = at.y - cs * 0.6 - age * cs * 1.2 - f.stack * Math.max(18, cs * 0.75);
       const sc = age < 0.12 ? 0.6 + age * 3.3 : 1;
       ctx.save(); ctx.translate(at.x, y); ctx.scale(sc, sc); ctx.globalAlpha = Math.min(1, f.life * 2);
       ctx.font = `600 ${Math.max(15, cs * (f.big ? 0.9 : 0.62))}px ${UI}`;
