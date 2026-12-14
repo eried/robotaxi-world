@@ -16,9 +16,9 @@ const LEVELS = B.levels as unknown as Level[];
 const CITY_NAME: Record<CityId, string> = { ny: 'New York', bangkok: 'Bangkok', london: 'London', mexico: 'Mexico City', tokyo: 'Tokyo' };
 const CITY_BLURB: Record<CityId, string> = {
   ny: 'Yellow cabs. Right turns only, mostly.',
-  bangkok: 'Tuk-tuks zigzag. Canals do not.',
-  london: 'Black cabs know where I am.',
-  mexico: 'Beetles. Straight, then straight back.',
+  bangkok: 'Tuk-tuks zigzag, and grab anyone waiting on a corner.',
+  london: 'Black cabs know where I am. The dotted line says which of me.',
+  mexico: 'Beetles. Straight, then straight back. My turf is a wall.',
   tokyo: 'Sedans on a timetable. Very polite. Very persistent.',
 };
 const CITY_ORDER: CityId[] = ['ny', 'bangkok', 'london', 'mexico', 'tokyo'];
@@ -341,7 +341,11 @@ function tapBoard(p: Pt) {
   for (const c of s.cabs) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < best) { best = d; near = c.id; } }
   if (ui.selected >= 0) {
     // tapping the selected cab again means done; keep that target tight so a flag right next to it still lands
-    if (dist(ui.selected) < (flags.length ? Math.max(0.5, 10 / view.cs) : reach)) {
+    // a tap on another cell (a roof next to a Roadster, say) is a flag, not "done"; only the cab's own cell gets the wide reach
+    const me = s.cabs.find((k) => k.id === ui.selected);
+    const ownCell = !!me && Math.floor(p.x) + Math.floor(p.y) * s.w === me.cell;
+    const roofHop = !!me && me.roadster && me.hops > 0 && !!s.map.blocked[Math.floor(p.x) + Math.floor(p.y) * s.w];
+    if (!roofHop && dist(ui.selected) < (flags.length || !ownCell ? Math.max(0.5, 10 / view.cs) : reach)) {
       // with flags down, tapping the cab means "and back here", which is how a loop closes
       if (flags.length) addFlag(p);
       return finish();
@@ -426,6 +430,10 @@ function events() {
         break;
       case 'flag':
         if (!attract) audio.flag(0);
+        break;
+      case 'bonk':
+        if (!attract && Math.random() < 0.5) view.float(e.x, e.y, 'bonk', '#4a5a80');
+        if (!attract) audio.bonk();
         break;
       case 'polite':
         view.bubble(e.x, e.y, politeLine(), e.rival);
@@ -589,6 +597,8 @@ function frame(now: number) {
   audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.75 : 1);
   audio.thin = ui.slow && mode === 'play';
   audio.tension = !attract && mode === 'play' && s.phase === 'play' && s.stolen >= s.level.target - 3;
+  audio.ahead = attract || s.served >= s.stolen;
+  audio.closing = !attract && mode === 'play' && s.phase === 'play' && s.served >= s.level.target - 2;
   goBtn.style.setProperty('--t', String(Math.min(1, idle / IDLE_GO)));
   if (statusHold > 0 && (statusHold -= real) <= 0) refreshDock();
   ctx.clearRect(0, 0, innerWidth, innerHeight);

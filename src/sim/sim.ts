@@ -39,6 +39,7 @@ export type Ev =
   | { type: 'fly'; cab: number; x: number; y: number; hops: number }
   | { type: 'flag'; cab: number; x: number; y: number }
   | { type: 'polite'; rival: number; x: number; y: number }
+  | { type: 'bonk'; rival: number; x: number; y: number }
   | { type: 'rivalLand'; rival: number; cells: number; riders: number; x: number; y: number }
   | { type: 'stolen'; rival: number; kind: Kind | null; rider: number; x: number; y: number }
   | { type: 'won' }
@@ -245,6 +246,7 @@ function stepCab(s: State, c: Cab) {
       c.x = t.x; c.y = t.y; c.path.shift();
       if (t.fly) {
         c.air = false;
+        c.immune = Math.max(c.immune, B.roadster.landImmune); // a hop is an escape: a moment to get clear of the lane it jumped
         if (!c.path.length && !s.owned[Math.floor(t.y) * s.w + Math.floor(t.x)]) c.path = plan(s, t, Math.floor(t.y) * s.w + Math.floor(t.x), [nearest(s.w, s.h, Math.floor(t.y) * s.w + Math.floor(t.x), (i) => !!s.owned[i] && !s.map.blocked[i])]);
       }
       if (t.flag) s.events.push({ type: 'flag', cab: c.id, x: t.x, y: t.y });
@@ -408,10 +410,14 @@ function decide(s: State, r: Rival, px: number, py: number) {
       go(s, r, atCross ? [side, 0, 4 - side, 2] : [0, side, 4 - side, 2]);
       return;
     }
-    case 'beetle':
-      // straight until something is in the way, then straight back
+    case 'beetle': {
+      // straight until something is in the way, then straight back; my land counts as in the way, so turf fences them in
+      const ax = r.x + DX[r.dir], ay = r.y + DY[r.dir];
+      if (ax >= 0 && ay >= 0 && ax < s.w && ay < s.h && s.owned[ay * s.w + ax] && !s.map.blocked[ay * s.w + ax])
+        s.events.push({ type: 'bonk', rival: r.id, x: r.x + 0.5 + DX[r.dir] * 0.5, y: r.y + 0.5 + DY[r.dir] * 0.5 });
       go(s, r, [0, 2, 1, 3]);
       return;
+    }
     case 'sedan': {
       // a timetable: corner to corner, a bow at every corner, never a shortcut
       const goal = r.route[r.leg];
@@ -496,7 +502,8 @@ function hits(s: State) {
     const occ = r.t < 0.5 ? r.y * s.w + r.x : r.ny * s.w + r.nx;
     const p = rivalPos(r);
     // old taxis pick up any rider they drive over (tuk-tuks are always full of tourists)
-    const k = B.rivals[r.kind].steals ? s.riders.findIndex((q) => q.cell === occ) : -1;
+    // tuk-tuks only stop where they turn: a rider waiting on a crossing is theirs
+    const st = B.rivals[r.kind].steals, k = st && (st !== 'corners' || s.map.cross[occ]) ? s.riders.findIndex((q) => q.cell === occ) : -1;
     if (k >= 0 && s.phase === 'play') {
       const q = s.riders[k];
       s.riders.splice(k, 1);

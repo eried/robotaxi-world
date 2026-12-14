@@ -210,6 +210,33 @@ export class View {
       }
     }
 
+    // a black cab's quarry: a faint dotted line to the cab of mine it is driving at
+    ctx.save(); ctx.setLineDash([cs * 0.12, cs * 0.22]); ctx.lineWidth = Math.max(1.5, cs * 0.06); ctx.strokeStyle = 'rgba(43,42,53,.45)';
+    for (const r of s.rivals) {
+      if (r.kind !== 'black') continue;
+      let best = Infinity, q: Cab | null = null;
+      for (const c of s.cabs) {
+        if (s.owned[c.cell]) continue;
+        const d = Math.abs(r.x - c.x) + Math.abs(r.y - c.y);
+        if (d < best) { best = d; q = c; }
+      }
+      if (!q) continue;
+      const p = rivalPos(r);
+      ctx.beginPath(); ctx.moveTo(p.x * cs, p.y * cs); ctx.lineTo(q.x * cs, q.y * cs); ctx.stroke();
+    }
+    ctx.restore();
+
+    // tuk-tuks stop where they turn: a crossing with a rider on it gets a warning box
+    if (s.rivals.some((r) => r.kind === 'tuktuk')) {
+      ctx.save(); ctx.setLineDash([cs * 0.15, cs * 0.1]); ctx.lineWidth = Math.max(2, cs * 0.07); ctx.strokeStyle = '#e07a1f';
+      for (const q of s.riders) {
+        if (!s.map.cross[q.cell]) continue;
+        const x = (q.cell % s.w) * cs, y = Math.floor(q.cell / s.w) * cs;
+        ctx.strokeRect(x + cs * 0.06, y + cs * 0.06, cs * 0.88, cs * 0.88);
+      }
+      ctx.restore();
+    }
+
     // exhaust puffs behind the old taxis
     for (const r of s.rivals) {
       const k = (this.puffClock.get(r.id) ?? 0) + dt;
@@ -359,7 +386,7 @@ export class View {
       const age = call ? now - call.t : 9;
       const wave = age >= 0 && age < 0.7 ? Math.sin((age / 0.7) * Math.PI) : 0;
       const rs = Math.max(cs * 0.95, 17); // riders stay findable on a phone
-      const hop = wave * rs * 0.12;
+      const hop = this.calm ? 0 : wave * rs * 0.12;
       // patience ring under their feet, emptying from green to red; the last fifth shakes and shows a red "!"
       const imp = impatience(s, r);
       const shake = imp >= 0.8 && !this.calm ? Math.sin(now * 40 + r.id) * rs * 0.06 : 0;

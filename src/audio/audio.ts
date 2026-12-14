@@ -33,10 +33,12 @@ export class Audio {
       this.ctx = new AC();
       const c = this.ctx;
       this.master = c.createGain();
-      this.master.gain.value = 0.8;
+      this.master.gain.value = 2.0; // about -16 LUFS in play, so a phone speaker can be heard
       const comp = c.createDynamicsCompressor();
-      comp.threshold.value = -14; comp.ratio.value = 4;
-      this.master.connect(comp).connect(c.destination);
+      comp.threshold.value = -20; comp.ratio.value = 4;
+      const limit = c.createDynamicsCompressor(); // a brick wall so the louder mix never clips
+      limit.threshold.value = -3; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
+      this.master.connect(comp).connect(limit).connect(c.destination);
       this.musicBus = c.createGain();
       this.sfxBus = c.createGain();
       this.musicTone = c.createBiquadFilter();
@@ -92,10 +94,17 @@ export class Audio {
   set thin(on: boolean) {
     if (!this.ctx || on === this.thinned) return;
     this.thinned = on;
-    this.musicTone.frequency.setTargetAtTime(on ? 900 : 18000, this.ctx.currentTime, on ? 0.15 : 0.3);
+    // muffled for a moment as the street goes slow, then open enough that the tune still carries
+    const f = this.musicTone.frequency, t = this.ctx.currentTime;
+    f.cancelScheduledValues(t);
+    if (on) { f.setTargetAtTime(1200, t, 0.12); f.setTargetAtTime(3200, t + 1.2, 0.4); }
+    else f.setTargetAtTime(18000, t, 0.3);
   }
   get thin() { return this.thinned; }
   tension = false;
+  /** I am level or ahead: the city's percussion joins. I am within 2 of winning: the hats double. */
+  ahead = true;
+  closing = false;
 
   /** A frequency for a rider's voice: a tone of the chord playing at that moment, in a speaking range. */
   voiceTone(k: number, step: number): number {
@@ -227,6 +236,8 @@ export class Audio {
   roadster() { this.play((t, b) => [0, 1, 2, 3, 4].forEach((n, k) => this.tone(t + k * 0.07, this.chordNote(n, 2), k === 4 ? 0.4 : 0.1, 'square', 0.09, b, undefined, 3500))); }
   pop() { this.play((t, b) => { this.tone(t, 300, 0.12, 'sine', 0.3, b, 1200); this.tone(t + 0.1, midi(84), 0.2, 'triangle', 0.15, b); }); }
   stolen() { this.play((t, b) => { this.tone(t, midi(64), 0.1, 'square', 0.07, b, undefined, 1500); this.tone(t + 0.1, midi(59), 0.18, 'square', 0.07, b, undefined, 1500); }); }
+  /** a beetle bumping into my turf */
+  bonk() { this.play((t, b) => { this.tone(t, 180, 0.08, 'sine', 0.22, b, 110); this.noise(t, 0.04, 0.1, b, 'lowpass', 800); }); }
   polite() { this.play((t, b) => [0, 0.12].forEach((k, i) => this.tone(t + k, midi(79 - i * 5), 0.16, 'sine', 0.15, b))); }
   claim() { this.play((t, b) => [0, 0.14, 0.28].forEach((k, i) => this.tone(t + k, midi(62 - i * 3), 0.2, 'square', 0.09, b, undefined, 1600))); }
   win() { this.play((t, b) => [0, 1, 2, 3, 2, 3, 4, 5].forEach((n, k) => this.tone(t + k * 0.1, this.chordNote(n, 2), k === 7 ? 0.6 : 0.16, 'square', 0.12, b, undefined, 4000))); }
@@ -270,7 +281,8 @@ export class Audio {
     const loop = Math.floor(bar / 4) % 4, last = bar % 16 === 15;
     // every fourth time round: a snare fill into the top
     if (last && i >= 12) { this.noise(t, 0.08, 0.22 + (i - 12) * 0.04, b, 'highpass', 1800); }
-    if (s.perc && at(s.perc.pattern)) this.perc(s.perc.voice, t, b);
+    if (s.perc && this.ahead && at(s.perc.pattern)) this.perc(s.perc.voice, t, b);
+    if (this.closing && i % 2 === 1) this.noise(t, 0.025, 0.05, b, 'highpass', 7000);
     if (this.tension && i === 0) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root - 12 + chord[0] + n), sd * 15, 'sawtooth', 0.035, b, undefined, 600);
     if (this.tension && i % 2 === 1) this.noise(t, 0.03, 0.06, b, 'highpass', 9000);
     if (at(s.kick)) { this.tone(t, 150, 0.22, 'sine', s.kick[i] === 'X' ? 0.9 : 0.7, b, 42); }
@@ -294,7 +306,8 @@ export class Audio {
       const deg = parseInt(lead, 36);
       const base = s.root + 12 + s.scale[deg % s.scale.length] + 12 * Math.floor(deg / s.scale.length);
       const bright = s.leadVoice === 'whistle' || s.leadVoice === 'chip' || s.leadVoice === 'pluck';
-      const n = loop === 2 && !bright && base + 12 <= 84 ? base + 12 : base; // the third time round, up an octave if it stays sweet
+      // the third time round: up an octave if it stays sweet, or, for leads already bright, down one for a darker pass
+      const n = loop !== 2 ? base : !bright && base + 12 <= 84 ? base + 12 : bright && base - 12 >= s.root ? base - 12 : base; // the third time round, up an octave if it stays sweet
       this.leadNote(s, t, midi(n), sd * len);
     }
   }
