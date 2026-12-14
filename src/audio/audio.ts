@@ -46,6 +46,7 @@ export class Audio {
       this.apply();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.wanted && !this.song) this.playSong(this.wanted);
   }
 
   apply() {
@@ -179,8 +180,11 @@ export class Audio {
 
   // ---------- music: a tiny step sequencer ----------
 
+  private wanted: keyof typeof SONGS | null = null;
+
   playSong(id: keyof typeof SONGS) {
-    if (!this.ctx) return;
+    this.wanted = id;
+    if (!this.ctx) return; // starts on unlock
     if (this.song === SONGS[id]) return;
     this.song = SONGS[id];
     this.step = 0;
