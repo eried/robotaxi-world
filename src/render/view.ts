@@ -42,6 +42,8 @@ export class View {
   private rivalAng = new Map<number, number>();
   private puffClock = new Map<number, number>();
   private shakeT = 0;
+  /** prefers-reduced-motion: no shake, no confetti, no boil, no jitter */
+  calm = false;
 
   constructor(private ctx: CanvasRenderingContext2D) {}
 
@@ -85,7 +87,7 @@ export class View {
     this.bubbles.push({ x, y, text, life: 2.6, follow });
   }
   pop(id: number) { this.bounce.set(id, 0.5); }
-  shake() { this.shakeT = 0.3; }
+  shake() { if (!this.calm) this.shakeT = 0.3; }
 
   captured(s: State, cells: number[], x: number, y: number) {
     const now = this.time;
@@ -97,7 +99,7 @@ export class View {
     const cols = ['#f2bd56', '#ff6f91', '#4fc3f7', '#66bb6a', '#ffffff'];
     for (let k = 0; k < n; k++) {
       const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 7;
-      this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, life: 0.9 + Math.random() * 0.6, color: cols[k % cols.length], spin: Math.random() * 6, size: 0.12 + Math.random() * 0.12 });
+      if (!this.calm) this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, life: 0.9 + Math.random() * 0.6, color: cols[k % cols.length], spin: Math.random() * 6, size: 0.12 + Math.random() * 0.12 });
     }
   }
 
@@ -119,7 +121,7 @@ export class View {
     const { ctx, cs } = this;
     this.time += dt;
     this.ensureLayers(s);
-    const frame = ((Math.floor(this.time / BOIL) % 3) + 3) % 3, seedF = frame * 977;
+    const frame = this.calm ? 0 : ((Math.floor(this.time / BOIL) % 3) + 3) % 3, seedF = frame * 977;
     const W = s.w * cs, H = s.h * cs;
     const now = this.time;
 
@@ -360,13 +362,14 @@ export class View {
       const hop = wave * rs * 0.12;
       // patience ring under their feet, emptying from green to red; the last fifth shakes and shows a red "!"
       const imp = impatience(s, r);
-      const shake = imp >= 0.8 ? Math.sin(now * 40 + r.id) * rs * 0.06 : 0;
+      const shake = imp >= 0.8 && !this.calm ? Math.sin(now * 40 + r.id) * rs * 0.06 : 0;
       const ry = rs * 0.24, rx = rs * 0.5;
       ctx.lineWidth = Math.max(3, rs * 0.16);
       ctx.strokeStyle = 'rgba(43,42,53,.25)';
       ctx.beginPath(); ctx.ellipse(p.x, p.y + rs * 0.22, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = imp < 0.5 ? '#3fae5a' : imp < 0.8 ? '#f0a531' : '#e2453a';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + rs * 0.22, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - imp)); ctx.stroke();
+      ctx.strokeStyle = imp < 0.5 ? '#2f9e8f' : imp < 0.8 ? '#f0a531' : '#e2453a';
+      ctx.setLineDash(imp >= 0.5 && imp < 0.8 ? [rs * 0.12, rs * 0.09] : []);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + rs * 0.22, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - imp)); ctx.stroke(); ctx.setLineDash([]);
       rider(ctx, r.id, p.x + shake, p.y - hop, rs, wave, r.id * 13 + seedF);
       if (imp >= 0.8 && !(call && age >= 0 && age < 0.75)) {
         const fs = Math.max(16, rs * 0.7), y = p.y - rs * 1.05 - Math.abs(Math.sin(now * 6)) * rs * 0.12;

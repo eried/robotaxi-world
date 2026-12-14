@@ -65,10 +65,18 @@ function resize() {
   view.layout(innerWidth, innerHeight, top, bottom, s.w, s.h, dpr);
 }
 addEventListener('resize', resize);
+const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
+view.calm = calmQuery.matches;
+calmQuery.addEventListener('change', () => { view.calm = calmQuery.matches; });
 
 // ---------- screens ----------
 
+/** Timers that belong to the screen on show; leaving it cancels them, so chimes never spill onto the next card. */
+let screenTimers: number[] = [];
+const later = (fn: () => void, ms: number) => { screenTimers.push(window.setTimeout(fn, ms)); };
+let lastPress = { t: 0, x: -99, y: -99 };
 function show(html: string, dim = true) {
+  screenTimers.forEach(clearTimeout); screenTimers = [];
   screen.innerHTML = html;
   screen.classList.remove('is-title');
   screen.classList.toggle('is-dim', dim && html !== '');
@@ -77,10 +85,14 @@ function show(html: string, dim = true) {
   first?.focus({ preventScroll: true });
 }
 function on(sel: string, fn: () => void) {
-  screen.querySelectorAll<HTMLElement>(sel).forEach((el) => el.addEventListener('click', () => { audio.unlock(); audio.click(); fn(); }));
+  screen.querySelectorAll<HTMLElement>(sel).forEach((el) => el.addEventListener('click', (ev) => {
+    // a second tap on the same spot right after the first is a double tap, not a press on the new screen's button
+    const t = performance.now(), same = Math.hypot(ev.clientX - lastPress.x, ev.clientY - lastPress.y) < 60;
+    if (t - lastPress.t < 350 && same) return;
+    lastPress = { t, x: ev.clientX, y: ev.clientY }; audio.unlock(); audio.click(); fn(); }));
 }
 const unlocked = (i: number) => i === 0 || (save.stars[LEVELS[i - 1].id] ?? 0) > 0;
-const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const starText = (n: number) => [1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}">★</i>`).join('');
 
 function titleScreen() {
   mode = 'title';
@@ -103,6 +115,7 @@ function titleScreen() {
 }
 
 function tourScreen() {
+  endTimer = -1;
   mode = 'tour';
   if (!attract) startAttract();
   audio.playSong('title');
@@ -135,6 +148,7 @@ function tourScreen() {
 }
 
 function cardScreen(i: number) {
+  endTimer = -1;
   level = LEVELS[i];
   mode = 'card';
   begin(level);
@@ -155,7 +169,7 @@ function cardScreen(i: number) {
 }
 
 function pauseScreen() {
-  if (mode !== 'play') return;
+  if (mode !== 'play' || s.phase !== 'play') return;
   mode = 'pause';
   show(`<div class="card">
     <small>Paused</small>
@@ -197,10 +211,10 @@ function resultScreen() {
   // count the two totals up together, ticking as they go
   screen.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
     const to = Number(el.dataset.count);
-    for (let n = 1; n <= to; n++) setTimeout(() => { el.textContent = String(n); if (el.closest('.bar--me')) audio.flag(Math.min(9, n >> 1)); }, 150 + n * (700 / Math.max(1, to)));
+    for (let n = 1; n <= to; n++) later(() => { el.textContent = String(n); if (el.closest('.bar--me')) audio.flag(Math.min(9, n >> 1)); }, 150 + n * (700 / Math.max(1, to)));
   });
-  if (won) for (let k = 1; k <= stars; k++) setTimeout(() => audio.star(k), 900 + k * 250);
-  if (newBest && best) setTimeout(() => audio.roadster(), 1800);
+  if (won) for (let k = 1; k <= stars; k++) later(() => audio.star(k), 900 + k * 250);
+  if (newBest && best) later(() => audio.roadster(), 1800);
   on('#next', () => cardScreen(next));
   on('#retry', () => cardScreen(i));
   on('#levels', tourScreen);
@@ -242,7 +256,7 @@ function creditsScreen() {
 // ---------- game flow ----------
 
 function startAttract() {
-  attract = true;
+  attract = true; endTimer = -1;
   hud.hidden = true; dock.hidden = true;
   s = newGame(LEVELS[0], 11);
   mind = { rng: 99 };
@@ -375,10 +389,11 @@ function events() {
         view.captured(s, e.cells, e.x, e.y);
         if (!attract) audio.capture(e.cells.length, e.riders.length);
         if (e.riders.length) view.float(e.x, e.y, `+${e.riders.length}`, '#1d8f78', true);
+        const quiet = s.events.some((k) => k.type === 'roadster');
         e.riders.forEach((cell, k) => {
           const x = (cell % s.w) + 0.5, y = Math.floor(cell / s.w) + 0.5;
           if (!attract) audio.say('yay', audio.chordNote(k, 1), audio.now + 0.15 + k * 0.12, 0.8);
-          setTimeout(() => view.float(x, y, 'yay!', '#d9467a'), 120 * k);
+          if (!quiet) setTimeout(() => view.float(x, y, 'yay!', '#d9467a'), 120 * k);
         });
         break;
       case 'cut': {
@@ -560,7 +575,7 @@ function frame(now: number) {
       while (fakeClock >= sd) { fakeClock -= sd; onStep(fakeStep++, 0); }
     }
   }
-  if (endTimer > 0) { endTimer -= real; if (endTimer <= 0) { hud.hidden = true; dock.hidden = true; resultScreen(); } }
+  if (endTimer > 0 && mode === 'play') { endTimer -= real; if (endTimer <= 0) { hud.hidden = true; dock.hidden = true; resultScreen(); } }
   if (!attract) refreshHud();
   if (ui.hint && mode === 'play' && (hintClock -= real) <= 0) { // refresh the suggested first loop every few seconds
     hintClock = 3;
