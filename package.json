@@ -8,10 +8,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bands": "tsx scripts/bands.ts all 3",
+    "maps": "python scripts/make-maps.py"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

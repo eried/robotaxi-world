@@ -1,37 +1,50 @@
 // The whole match as a deterministic simulation: fixed 1/60 s ticks, a seeded RNG, no globals.
 // The caller owns the State; step() advances it one tick and lists what happened in s.events.
 import B from '../balance.json';
-import { isBuilding, isInter } from './map';
+import { cityMap, type CityId, type CityMap } from './map';
 import { findPath, nearest, smooth, type Pt } from './path';
 
 export const DT = 1 / B.tick;
-const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // E S W N: +1 is a right turn
+const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // E S W N: +1 is a right turn, +3 a left
+export const KINDS = ['yellow', 'black', 'tuktuk', 'beetle', 'sedan'] as const;
+export type Kind = (typeof KINDS)[number];
 
+export interface RivalDef { kind: Kind; at?: number[]; dir?: number; count?: number; corner?: number[]; route?: number[][] }
 export interface Level {
-  id: string; name: string; gag: string; rule: string;
+  id: string; city: CityId; name: string; gag: string; rule: string;
   seed: number; target: number; timeLimit: number; stars: number[];
-  home: number[]; cabs: number[][]; rivals: number[][];
+  home: number[]; cabs: number[][]; rivals: RivalDef[];
 }
+export interface Waypoint extends Pt { flag?: boolean }
 export interface Cab {
-  id: number; x: number; y: number; heading: number; path: Pt[];
+  id: number; x: number; y: number; heading: number; path: Waypoint[];
   battery: number; trail: number[]; limp: boolean; immune: number; cell: number;
 }
-export interface Rival { id: number; kind: 'yellow'; x: number; y: number; nx: number; ny: number; t: number; dir: number; count: number }
-export interface Rider { id: number; cell: number }
+export interface Rival {
+  id: number; kind: Kind; x: number; y: number; nx: number; ny: number; t: number;
+  dir: number; count: number; wait: number;
+  corner: number[]; route: number[][]; leg: number; clean: boolean; stuck: boolean;
+}
+export interface Rider { id: number; cell: number; born: number }
 export type Ev =
-  | { type: 'capture'; cab: number; cells: number; riders: number; x: number; y: number }
-  | { type: 'cut'; cab: number; rival: number; x: number; y: number }
+  | { type: 'capture'; cab: number; cells: number[]; riders: number[]; x: number; y: number }
+  | { type: 'cut'; cab: number; rival: number; kind: Kind; x: number; y: number }
   | { type: 'towed'; cab: number; x: number; y: number }
   | { type: 'pop'; cab: number; x: number; y: number }
+  | { type: 'flag'; cab: number; x: number; y: number }
+  | { type: 'polite'; rival: number; x: number; y: number }
+  | { type: 'rivalLand'; rival: number; cells: number; riders: number; x: number; y: number }
+  | { type: 'stolen'; rival: number; kind: Kind | null; rider: number; x: number; y: number }
   | { type: 'won' }
-  | { type: 'lost'; why: 'towed' | 'time' };
+  | { type: 'lost'; why: LoseWhy };
+export type LoseWhy = 'towed' | 'time' | 'land' | 'race';
 
 export interface State {
-  level: Level; w: number; h: number; tick: number; rng: number;
-  building: Uint8Array; owned: Uint8Array; trail: Int16Array;
+  level: Level; map: CityMap; w: number; h: number; tick: number; rng: number;
+  owned: Uint8Array; rivalLand: Uint8Array; trail: Int16Array;
   cabs: Cab[]; rivals: Rival[]; riders: Rider[];
-  served: number; sincePop: number; nextId: number;
-  phase: 'play' | 'won' | 'lost'; events: Ev[];
+  served: number; stolen: number; sincePop: number; nextId: number;
+  phase: 'play' | 'won' | 'lost'; why?: LoseWhy; events: Ev[];
 }
 
 export function rand(s: { rng: number }): number {
@@ -41,22 +54,33 @@ export function rand(s: { rng: number }): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-export function newGame(level: Level): State {
-  const { w, h } = B.map, n = w * h;
-  const building = new Uint8Array(n);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) building[y * w + x] = isBuilding(x, y) ? 1 : 0;
+export const rivalSpeed = (k: Kind) => B.rivals[k].speed;
+
+export function newGame(level: Level, seed = level.seed): State {
+  const map = cityMap(level.city), { w, h } = map, n = w * h;
   const owned = new Uint8Array(n);
   const [x0, y0, x1, y1] = level.home;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) owned[y * w + x] = 1;
   const s: State = {
-    level, w, h, tick: 0, rng: level.seed, building, owned, trail: new Int16Array(n).fill(-1),
-    cabs: [], rivals: [], riders: [], served: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
+    level, map, w, h, tick: 0, rng: seed >>> 0 || 1, owned, rivalLand: new Uint8Array(n), trail: new Int16Array(n).fill(-1),
+    cabs: [], rivals: [], riders: [], served: 0, stolen: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
   };
   for (const [x, y] of level.cabs) addCab(s, x + 0.5, y + 0.5);
-  for (const [x, y, dir, count] of level.rivals) s.rivals.push({ id: s.nextId++, kind: 'yellow', x, y, nx: x, ny: y, t: 1, dir, count });
+  for (const d of level.rivals) {
+    const route = d.route ?? [];
+    const [x, y] = d.at ?? route[0];
+    let dir = d.dir ?? 0;
+    if (d.kind === 'sedan') dir = towards(route[0], route[1 % route.length]);
+    s.rivals.push({
+      id: s.nextId++, kind: d.kind, x, y, nx: x, ny: y, t: 1, dir, count: d.count ?? 0, wait: 0,
+      corner: d.corner ?? [x, y], route, leg: 1 % Math.max(1, route.length), clean: true, stuck: false,
+    });
+  }
   fillRiders(s);
   return s;
 }
+
+const towards = (a: number[], b: number[]) => (b[0] > a[0] ? 0 : b[0] < a[0] ? 2 : b[1] > a[1] ? 1 : 3);
 
 function addCab(s: State, x: number, y: number): Cab {
   const c: Cab = {
@@ -68,29 +92,48 @@ function addCab(s: State, x: number, y: number): Cab {
 }
 
 const center = (s: State, i: number): Pt => ({ x: (i % s.w) + 0.5, y: Math.floor(i / s.w) + 0.5 });
-
-function route(s: State, c: Cab, goal: number) {
-  const cells = findPath(s.w, s.h, s.building, c.cell, goal);
-  if (!cells) return;
-  c.path = smooth(s.w, s.h, s.building, { x: c.x, y: c.y }, cells.map((i) => center(s, i)));
-}
-
-/** Send a cab towards a board point. Taps on buildings go to the nearest street. */
-export function command(s: State, cabId: number, x: number, y: number) {
-  const c = s.cabs.find((k) => k.id === cabId);
-  if (!c || s.phase !== 'play') return;
+const streetNear = (s: State, x: number, y: number) => {
   const cx = Math.min(s.w - 1, Math.max(0, Math.floor(x))), cy = Math.min(s.h - 1, Math.max(0, Math.floor(y)));
-  route(s, c, nearest(s.w, s.h, cy * s.w + cx, (i) => !s.building[i]));
+  return nearest(s.w, s.h, cy * s.w + cx, (i) => !s.map.blocked[i]);
+};
+
+/** Plans a route from a cell through each goal cell in turn. Each goal is a flag. */
+function plan(s: State, from: Pt, fromCell: number, goals: number[]): Waypoint[] {
+  const out: Waypoint[] = [];
+  let pos = from, cell = fromCell;
+  for (const goal of goals) {
+    const cells = findPath(s.w, s.h, s.map.blocked, cell, goal);
+    if (!cells) break;
+    const seg: Waypoint[] = smooth(s.w, s.h, s.map.blocked, pos, cells.map((i) => center(s, i)));
+    if (!seg.length) continue;
+    seg[seg.length - 1] = { ...seg[seg.length - 1], flag: true };
+    out.push(...seg);
+    pos = center(s, goal);
+    cell = goal;
+  }
+  return out;
 }
+
+/** Send a cab through one or more board points, in order. Taps on buildings snap to the nearest street. */
+export function command(s: State, cabId: number, pts: Pt[]) {
+  const c = s.cabs.find((k) => k.id === cabId);
+  if (!c || s.phase !== 'play' || !pts.length) return;
+  c.path = plan(s, { x: c.x, y: c.y }, c.cell, pts.map((p) => streetNear(s, p.x, p.y)));
+}
+
+/** Snaps a board point to the street cell a command would use (for drawing flags where they'll land). */
+export const snap = (s: State, p: Pt): Pt => center(s, streetNear(s, p.x, p.y));
 
 export function fillRiders(s: State) {
   const n = s.w * s.h;
   while (s.riders.length < B.riders.onMap) {
     let placed = false;
-    for (let k = 0; k < 300 && !placed; k++) {
+    for (let k = 0; k < 400 && !placed; k++) {
       const i = Math.floor(rand(s) * n);
-      if (s.building[i] || s.owned[i] || s.trail[i] >= 0 || s.riders.some((r) => r.cell === i)) continue;
-      s.riders.push({ id: s.nextId++, cell: i });
+      if (s.map.blocked[i] || s.owned[i] || s.rivalLand[i] || s.trail[i] >= 0 || s.riders.some((r) => r.cell === i)) continue;
+      const x = i % s.w, y = Math.floor(i / s.w);
+      if (s.rivals.some((r) => Math.abs(r.x - x) + Math.abs(r.y - y) < 3)) continue;
+      s.riders.push({ id: s.nextId++, cell: i, born: s.tick });
       placed = true;
     }
     if (!placed) break;
@@ -104,12 +147,31 @@ export function step(s: State) {
   for (const c of [...s.cabs]) stepCab(s, c);
   for (const r of s.rivals) stepRival(s, r);
   hits(s);
+  walkOff(s);
   if (s.phase === 'play' && s.tick * DT >= s.level.timeLimit) end(s, 'lost', 'time');
 }
 
-function end(s: State, phase: 'won' | 'lost', why: 'towed' | 'time' = 'towed') {
+/** Riders who waited too long hail an old cab instead. */
+function walkOff(s: State) {
+  const limit = B.riders.patience / DT;
+  const gone = s.riders.filter((r) => s.tick - r.born >= limit);
+  if (!gone.length || s.phase !== 'play') return;
+  s.riders = s.riders.filter((r) => s.tick - r.born < limit);
+  for (const r of gone) {
+    s.stolen++;
+    s.events.push({ type: 'stolen', rival: -1, kind: null, rider: r.id, x: (r.cell % s.w) + 0.5, y: Math.floor(r.cell / s.w) + 0.5 });
+  }
+  if (s.stolen >= s.level.target) end(s, 'lost', 'race');
+  fillRiders(s);
+}
+
+/** 0 when a rider just arrived, 1 when they give up. */
+export const impatience = (s: State, r: Rider) => Math.min(1, (s.tick - r.born) * DT / B.riders.patience);
+
+function end(s: State, phase: 'won' | 'lost', why: LoseWhy = 'towed') {
   if (s.phase !== 'play') return;
   s.phase = phase;
+  if (phase === 'lost') s.why = why;
   s.events.push(phase === 'won' ? { type: 'won' } : { type: 'lost', why });
 }
 
@@ -122,6 +184,7 @@ function stepCab(s: State, c: Cab) {
     const sp = B.cab.speed * DT * (c.limp ? B.cab.limpSpeed : 1);
     if (d <= sp) {
       c.x = t.x; c.y = t.y; c.path.shift();
+      if (t.flag) s.events.push({ type: 'flag', cab: c.id, x: t.x, y: t.y });
     } else {
       const want = Math.atan2(dy, dx), diff = wrap(want - c.heading), mt = B.cab.turnRate * DT;
       c.heading = d < 1 ? want : c.heading + Math.max(-mt, Math.min(mt, diff));
@@ -134,12 +197,12 @@ function stepCab(s: State, c: Cab) {
   if (cell !== c.cell) {
     const lx = c.cell % s.w, ly = Math.floor(c.cell / s.w);
     // a diagonal step would leave a gap the fill leaks through, so add the corner cell
-    if (lx !== cx && ly !== cy) enter(s, c, s.building[ly * s.w + cx] ? cy * s.w + lx : ly * s.w + cx);
+    if (lx !== cx && ly !== cy) enter(s, c, s.map.blocked[ly * s.w + cx] ? cy * s.w + lx : ly * s.w + cx);
     if (!s.cabs.includes(c)) return;
     enter(s, c, cell);
     c.cell = cell;
   }
-  if (!s.cabs.includes(c)) return;
+  if (!s.cabs.includes(c) || s.phase !== 'play') return;
   if (s.owned[c.cell]) c.battery = Math.min(B.cab.battery, c.battery + B.cab.recharge * DT);
   else c.battery -= B.cab.drain * DT;
   if (c.battery <= 0) tow(s, c);
@@ -167,12 +230,9 @@ function tow(s: State, c: Cab) {
   if (!s.cabs.length) end(s, 'lost', 'towed');
 }
 
-function capture(s: State, c: Cab) {
-  const { w, h, owned, trail } = s, n = w * h;
-  let cells = 0;
-  for (const i of c.trail) { if (!owned[i]) { owned[i] = 1; cells++; } trail[i] = -1; }
-  c.trail = [];
-  // everything not reachable from the map edge or from a rival is enclosed
+/** Cells not reachable from the map edge or from any rival, through cells that aren't mine. */
+function enclosed(s: State): number[] {
+  const { w, h, owned } = s, n = w * h;
   const seen = new Uint8Array(n), q: number[] = [];
   const seed = (i: number) => { if (!owned[i] && !seen[i]) { seen[i] = 1; q.push(i); } };
   for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
@@ -185,13 +245,24 @@ function capture(s: State, c: Cab) {
     if (y > 0) seed(i - w);
     if (y < h - 1) seed(i + w);
   }
-  for (let i = 0; i < n; i++) if (!owned[i] && !seen[i]) { owned[i] = 1; trail[i] = -1; cells++; }
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) if (!owned[i] && !seen[i]) out.push(i);
+  return out;
+}
+
+function capture(s: State, c: Cab) {
+  const { owned, trail, rivalLand } = s;
+  const cells: number[] = [];
+  for (const i of c.trail) { if (!owned[i]) { owned[i] = 1; cells.push(i); } trail[i] = -1; }
+  c.trail = [];
+  for (const i of enclosed(s)) { owned[i] = 1; trail[i] = -1; cells.push(i); }
+  for (const i of cells) rivalLand[i] = 0;
   for (const o of s.cabs) o.trail = o.trail.filter((i) => !owned[i]);
   const got = s.riders.filter((r) => owned[r.cell]);
   s.riders = s.riders.filter((r) => !owned[r.cell]);
   s.served += got.length;
-  s.events.push({ type: 'capture', cab: c.id, cells, riders: got.length, x: c.x, y: c.y });
-  s.sincePop += cells;
+  s.events.push({ type: 'capture', cab: c.id, cells, riders: got.map((r) => r.cell), x: c.x, y: c.y });
+  s.sincePop += cells.length;
   while (s.sincePop >= B.cab.popEvery) {
     s.sincePop -= B.cab.popEvery;
     if (s.cabs.length < B.cab.max) {
@@ -204,58 +275,172 @@ function capture(s: State, c: Cab) {
 }
 
 function free(s: State, x: number, y: number) {
-  return x >= 0 && y >= 0 && x < s.w && y < s.h && !s.building[y * s.w + x] && !s.owned[y * s.w + x];
+  return x >= 0 && y >= 0 && x < s.w && y < s.h && !s.map.blocked[y * s.w + x] && !s.owned[y * s.w + x];
 }
 
-function stepRival(s: State, r: Rival) {
-  r.t += B.rival.speed * DT;
-  while (r.t >= 1) {
-    r.t -= 1;
-    const px = r.x, py = r.y;
-    r.x = r.nx; r.y = r.ny;
-    // the yellow cab rule: count crossings, turn right on every third, never left unless boxed in
-    let turn = false;
-    if (isInter(r.x, r.y) && !isInter(px, py)) {
-      r.count++;
-      turn = r.count % B.rival.turnEvery === 0;
+/** Tries relative turns in order (0 straight, 1 right, 2 back, 3 left). */
+function go(s: State, r: Rival, order: number[]): boolean {
+  for (const k of order) {
+    const d = (r.dir + k) % 4;
+    if (free(s, r.x + DX[d], r.y + DY[d])) { r.dir = d; r.nx = r.x + DX[d]; r.ny = r.y + DY[d]; return true; }
+  }
+  r.nx = r.x; r.ny = r.y;
+  return false;
+}
+
+const manhattan = (ax: number, ay: number, bx: number, by: number) => Math.abs(ax - bx) + Math.abs(ay - by);
+
+/** Each taxi type has one rule. These are the whole of their brains. */
+function decide(s: State, r: Rival, px: number, py: number) {
+  const atCross = !!s.map.cross[r.y * s.w + r.x] && !s.map.cross[py * s.w + px];
+  switch (r.kind) {
+    case 'yellow': {
+      // never turns left: right on every third crossing, or when blocked
+      let turn = false;
+      if (atCross) turn = ++r.count % B.rivals.yellow.turnEvery === 0;
+      go(s, r, turn ? [1, 0, 2, 3] : [0, 1, 2, 3]);
+      return;
     }
-    const order = turn ? [1, 0, 2, 3] : [0, 1, 2, 3];
-    let moved = false;
-    for (const k of order) {
-      const d = (r.dir + k) % 4;
-      if (free(s, r.x + DX[d], r.y + DY[d])) { r.dir = d; r.nx = r.x + DX[d]; r.ny = r.y + DY[d]; moved = true; break; }
+    case 'black': {
+      // the Knowledge: at each crossing, picks the turn that gets closest to the nearest cab outside my land
+      const ahead = free(s, r.x + DX[r.dir], r.y + DY[r.dir]);
+      if (!atCross && ahead) { go(s, r, [0]); return; }
+      let tx = r.corner[0], ty = r.corner[1], best = Infinity;
+      for (const c of s.cabs) {
+        if (s.owned[c.cell]) continue;
+        const d = manhattan(r.x, r.y, c.x, c.y);
+        if (d < best) { best = d; tx = Math.floor(c.x); ty = Math.floor(c.y); }
+      }
+      let pick = -1, pd = Infinity;
+      for (const k of [0, 3, 1]) {
+        const d = (r.dir + k) % 4, nx = r.x + DX[d], ny = r.y + DY[d];
+        if (!free(s, nx, ny)) continue;
+        const m = manhattan(nx, ny, tx, ty);
+        if (m < pd) { pd = m; pick = k; }
+      }
+      go(s, r, pick >= 0 ? [pick] : [2]);
+      return;
     }
-    if (!moved) { r.nx = r.x; r.ny = r.y; }
+    case 'tuktuk': {
+      // zigzag: left, right, left, right at every crossing
+      if (atCross) r.count++;
+      const side = r.count % 2 ? 3 : 1;
+      go(s, r, atCross ? [side, 0, 4 - side, 2] : [0, side, 4 - side, 2]);
+      return;
+    }
+    case 'beetle':
+      // straight until something is in the way, then straight back
+      go(s, r, [0, 2, 1, 3]);
+      return;
+    case 'sedan': {
+      // a timetable: corner to corner, a bow at every corner, never a shortcut
+      const goal = r.route[r.leg];
+      if (r.x === goal[0] && r.y === goal[1]) {
+        r.wait = B.rivals.sedan.bow;
+        r.leg = (r.leg + 1) % r.route.length;
+        if (r.leg === 1) lap(s, r);
+      }
+      const next = r.route[r.leg];
+      r.dir = towards([r.x, r.y], next);
+      const nx = r.x + DX[r.dir], ny = r.y + DY[r.dir];
+      if (free(s, nx, ny)) { r.nx = nx; r.ny = ny; r.stuck = false; }
+      else {
+        r.nx = r.x; r.ny = r.y; r.clean = false;
+        if (!r.stuck) s.events.push({ type: 'polite', rival: r.id, x: r.x + 0.5, y: r.y + 0.5 });
+        r.stuck = true;
+      }
+    }
   }
 }
 
-export const rivalPos = (r: Rival): Pt => ({ x: r.x + (r.nx - r.x) * r.t + 0.5, y: r.y + (r.ny - r.y) * r.t + 0.5 });
+/** A sedan that finishes a full lap without being held up claims what's inside it. */
+function lap(s: State, r: Rival) {
+  const clean = r.clean;
+  r.clean = true;
+  if (!clean) return;
+  const xs = r.route.map((p) => p[0]), ys = r.route.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let cells = 0;
+  for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) {
+    const i = y * s.w + x;
+    if (s.owned[i] || s.rivalLand[i]) continue;
+    s.rivalLand[i] = 1;
+    cells++;
+  }
+  const lost = s.riders.filter((k) => s.rivalLand[k.cell]);
+  s.riders = s.riders.filter((k) => !s.rivalLand[k.cell]);
+  if (cells || lost.length) s.events.push({ type: 'rivalLand', rival: r.id, cells, riders: lost.length, x: (x0 + x1) / 2 + 0.5, y: (y0 + y1) / 2 + 0.5 });
+  fillRiders(s);
+  let total = 0, open = 0;
+  for (let i = 0; i < s.rivalLand.length; i++) if (!s.map.blocked[i]) { open++; if (s.rivalLand[i]) total++; }
+  if (total >= open * B.rivals.sedan.loseShare) end(s, 'lost', 'land');
+}
+
+function stepRival(s: State, r: Rival) {
+  if (r.wait > 0) { r.wait -= DT; return; }
+  r.t += rivalSpeed(r.kind) * DT;
+  while (r.t >= 1 && r.wait <= 0) {
+    r.t -= 1;
+    const px = r.x, py = r.y;
+    r.x = r.nx; r.y = r.ny;
+    decide(s, r, px, py);
+  }
+  if (r.t > 1) r.t = 1;
+}
+
+export const rivalPos = (r: Rival): Pt => {
+  const t = Math.min(1, r.t);
+  return { x: r.x + (r.nx - r.x) * t + 0.5, y: r.y + (r.ny - r.y) * t + 0.5 };
+};
 
 function cut(s: State, c: Cab, r: Rival) {
   clearTrail(s, c);
   c.battery -= B.cab.cutDamage;
   c.immune = B.cab.immune;
   const p = rivalPos(r);
-  s.events.push({ type: 'cut', cab: c.id, rival: r.id, x: p.x, y: p.y });
+  s.events.push({ type: 'cut', cab: c.id, rival: r.id, kind: r.kind, x: p.x, y: p.y });
+  // the cab that cut me tells everyone about it: one rider switches to them
+  s.stolen += B.cab.cutCost;
+  if (s.stolen >= s.level.target) end(s, 'lost', 'race');
   if (c.battery <= 0) return tow(s, c);
   c.limp = true;
-  route(s, c, nearest(s.w, s.h, c.cell, (i) => !!s.owned[i] && !s.building[i]));
+  const home = nearest(s.w, s.h, c.cell, (i) => !!s.owned[i] && !s.map.blocked[i]);
+  c.path = plan(s, { x: c.x, y: c.y }, c.cell, [home]);
 }
 
 function hits(s: State) {
+  let took = false;
   for (const r of s.rivals) {
     const occ = r.t < 0.5 ? r.y * s.w + r.x : r.ny * s.w + r.nx;
     const p = rivalPos(r);
+    // old taxis pick up any rider they drive over (tuk-tuks are always full of tourists)
+    const k = B.rivals[r.kind].steals ? s.riders.findIndex((q) => q.cell === occ) : -1;
+    if (k >= 0 && s.phase === 'play') {
+      const q = s.riders[k];
+      s.riders.splice(k, 1);
+      s.stolen++;
+      took = true;
+      s.events.push({ type: 'stolen', rival: r.id, kind: r.kind, rider: q.id, x: p.x, y: p.y });
+      if (s.stolen >= s.level.target) end(s, 'lost', 'race');
+    }
     for (const c of [...s.cabs]) {
       if (c.immune > 0 || s.phase !== 'play') continue;
       const onTrail = s.trail[occ] === c.id;
-      const onCab = !s.owned[c.cell] && Math.hypot(c.x - p.x, c.y - p.y) < B.rival.hitRadius;
+      const onCab = !s.owned[c.cell] && Math.hypot(c.x - p.x, c.y - p.y) < B.rivals[r.kind].hit;
       if (onTrail || onCab) cut(s, c, r);
     }
   }
+  if (took) fillRiders(s);
 }
 
+/** Stars measure the lead: how few riders the old cabs got before I reached the target. */
 export function starsFor(s: State): number {
-  const t = s.tick * DT;
-  return t <= s.level.stars[0] ? 3 : t <= s.level.stars[1] ? 2 : 1;
+  return s.stolen <= s.level.stars[0] ? 3 : s.stolen <= s.level.stars[1] ? 2 : 1;
 }
+
+export const clone = (s: State): State => {
+  const map = s.map, level = s.level;
+  const c = structuredClone({ ...s, map: null, level: null }) as unknown as State;
+  c.map = map; c.level = level;
+  return c;
+};

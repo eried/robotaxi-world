@@ -1,68 +1,159 @@
 import { describe, expect, it } from 'vitest';
 import B from '../src/balance.json';
-import { command, DT, newGame, step, type Level, type State } from '../src/sim/sim';
+import { cityMap, CITY_IDS } from '../src/sim/map';
+import { command, DT, newGame, step, type Level, type RivalDef, type State } from '../src/sim/sim';
 
-const NY1 = B.levels[0] as Level;
+const LEVELS = B.levels as Level[];
+const NY1 = LEVELS[0];
 const level = (over: Partial<Level>): Level => ({ ...NY1, ...over });
 const run = (s: State, seconds: number) => { for (let i = 0; i < seconds / DT; i++) step(s); };
 const cell = (s: State, x: number, y: number) => y * s.w + x;
+const only = (r: RivalDef) => newGame(level({ rivals: [r] }));
 
-describe('yellow cab rule', () => {
-  it('turns right on the third crossing and never before', () => {
-    const s = newGame(level({ rivals: [[13, 0, 0, 0]] }));
+describe('maps', () => {
+  it('every city parses, and crossings sit where two streets meet', () => {
+    for (const id of CITY_IDS) {
+      const m = cityMap(id);
+      expect(m.w).toBe(32);
+      expect(m.h).toBe(22);
+    }
+    const ny = cityMap('ny');
+    expect(ny.cross[6 * 32 + 6]).toBe(1); // avenue meets street
+    expect(ny.cross[3 * 32 + 6]).toBe(0); // plain avenue
+  });
+
+  it('every level starts its cars on streets, cabs inside home, rivals outside', () => {
+    for (const l of LEVELS) {
+      const s = newGame(l);
+      for (const c of s.cabs) expect(s.owned[c.cell], `${l.id} cab`).toBe(1);
+      for (const r of s.rivals) {
+        expect(s.map.blocked[cell(s, r.x, r.y)], `${l.id} ${r.kind}`).toBe(0);
+        expect(s.owned[cell(s, r.x, r.y)], `${l.id} ${r.kind} in home`).toBe(0);
+      }
+      expect(s.riders.length).toBe(B.riders.onMap);
+    }
+  });
+});
+
+describe('rival rules', () => {
+  it('yellow cab turns right on the third crossing and never before', () => {
+    const s = only({ kind: 'yellow', at: [13, 0], dir: 0, count: 0 });
     const r = s.rivals[0];
     let guard = 0;
     while (r.dir === 0 && guard++ < 2000) step(s);
-    // crossings at x 18, 24, 30: the third one turns it south
-    expect(r.x).toBe(30);
+    expect(r.x).toBe(30); // crossings at x 18, 24, 30
     expect(r.dir).toBe(1);
   });
 
-  it('turns right when the street ahead is blocked by my land', () => {
-    const s = newGame(level({ rivals: [[8, 21, 2, 0]] })); // heading west into home (x 0..7)
-    const r = s.rivals[0];
+  it('yellow cab turns right when my land blocks the street', () => {
+    const s = only({ kind: 'yellow', at: [8, 21], dir: 2 });
     step(s);
-    expect(r.dir).toBe(3); // west is blocked, right of west is north
+    expect(s.rivals[0].dir).toBe(3);
+  });
+
+  it('black cab picks, at a crossing, the turn closest to a cab outside my land, else its corner', () => {
+    const decideAt18 = (t: State) => { for (let i = 0; i < 200 && t.rivals[0].x < 18; i++) step(t); return t.rivals[0].dir; };
+    const s = only({ kind: 'black', at: [17, 5], dir: 0, corner: [31, 0] });
+    expect(decideAt18(s)).toBe(0); // nobody out: east and north tie for the corner, straight wins
+    const t = only({ kind: 'black', at: [17, 5], dir: 0, corner: [31, 0] });
+    const c = t.cabs[0];
+    c.x = 0.5; c.y = 8.5; c.cell = cell(t, 0, 8); // a cab out on the west avenue
+    c.path = [{ x: 0.5, y: 8.5 }];
+    expect(decideAt18(t)).toBe(1); // south gets closest to it
+  });
+
+  it('tuk-tuk alternates right and left at crossings', () => {
+    const s = newGame({ ...LEVELS.find((l) => l.id === 'bangkok1')!, rivals: [{ kind: 'tuktuk', at: [16, 0], dir: 0, count: 0 }] });
+    const r = s.rivals[0];
+    const turns: number[] = [];
+    let last = r.dir;
+    for (let i = 0; i < 3000 && turns.length < 2; i++) {
+      step(s);
+      if (r.dir !== last) { turns.push((r.dir - last + 4) % 4); last = r.dir; }
+    }
+    expect(turns).toEqual([1, 3]);
+  });
+
+  it('beetle drives straight back when blocked', () => {
+    const s = newGame({ ...LEVELS.find((l) => l.id === 'mexico1')!, rivals: [{ kind: 'beetle', at: [3, 0], dir: 2 }] });
+    const r = s.rivals[0];
+    for (let i = 0; i < 120 && r.dir === 2; i++) step(s);
+    expect(r.dir).toBe(0);
+  });
+
+  it('sedan claims the inside of a clean lap, and waits politely when my land is in the way', () => {
+    const tk = LEVELS.find((l) => l.id === 'tokyo1')!;
+    const route = [[0, 0], [10, 0], [10, 8], [0, 8]];
+    const s = newGame({ ...tk, rivals: [{ kind: 'sedan', route }] });
+    let claimed = false;
+    for (let i = 0; i < 40 / DT && !claimed; i++) { step(s); claimed = s.events.some((e) => e.type === 'rivalLand'); }
+    expect(claimed).toBe(true);
+    expect(s.rivalLand[cell(s, 5, 4)]).toBe(1);
+    const t = newGame({ ...tk, rivals: [{ kind: 'sedan', route }] });
+    t.owned[cell(t, 5, 0)] = 1;
+    let polite = false;
+    for (let i = 0; i < 10 / DT && !polite; i++) { step(t); polite = t.events.some((e) => e.type === 'polite'); }
+    expect(polite).toBe(true);
+    expect(t.rivals[0].x).toBe(4);
   });
 });
 
 describe('capture', () => {
-  it('closing a loop takes the enclosed block and serves riders inside it', () => {
+  it('closing a loop through flags takes the enclosed block and serves riders inside it', () => {
     const s = newGame(level({ rivals: [] }));
-    s.riders = [{ id: 999, cell: cell(s, 1, 13) }];
-    const id = s.cabs[0].id;
-    command(s, id, 0.5, 10.5); run(s, 1.5);
-    command(s, id, 7.5, 10.5); run(s, 1.5);
-    command(s, id, 7.5, 18.5); run(s, 1.5);
+    s.riders = [{ id: 999, cell: cell(s, 1, 13), born: 0 }];
+    command(s, s.cabs[0].id, [{ x: 0.5, y: 10.5 }, { x: 7.5, y: 10.5 }, { x: 7.5, y: 18.5 }]);
+    expect(s.cabs[0].path.filter((p) => p.flag).length).toBe(3);
+    run(s, 5);
     expect(s.owned[cell(s, 3, 13)]).toBe(1);
-    expect(s.owned[cell(s, 1, 13)]).toBe(1);
     expect(s.served).toBe(1);
     expect(s.cabs[0].trail).toEqual([]);
   });
 
-  it('a rival touching the open trail wipes it and costs battery', () => {
+  it('a rival touching the open trail wipes it, costs battery and sends the cab home', () => {
     const s = newGame(level({ rivals: [] }));
     const c = s.cabs[0];
-    command(s, c.id, 0.5, 8.5); run(s, 2);
+    command(s, c.id, [{ x: 0.5, y: 8.5 }]);
+    run(s, 2);
     expect(c.trail.length).toBeGreaterThan(5);
-    s.rivals.push({ id: 500, kind: 'yellow', x: 0, y: 12, nx: 0, ny: 12, t: 0, dir: 3, count: 0 });
+    const beetle = newGame(level({ rivals: [{ kind: 'beetle', at: [0, 12], dir: 3 }] })).rivals[0];
+    s.rivals.push({ ...beetle, id: 500, t: 0 });
     const before = c.battery;
     step(s);
     expect(c.trail).toEqual([]);
-    expect(c.battery).toBeLessThan(before - 30);
+    expect(c.battery).toBeLessThan(before - 40);
     expect(c.limp).toBe(true);
+  });
+
+  it('old taxis take riders they drive over, and tuk-tuks never do', () => {
+    const s = only({ kind: 'yellow', at: [20, 0], dir: 0 });
+    s.riders = [{ id: 900, cell: cell(s, 22, 0), born: s.tick }];
+    run(s, 1);
+    expect(s.stolen).toBe(1);
+    const t = only({ kind: 'tuktuk', at: [20, 0], dir: 0 });
+    t.riders = [{ id: 900, cell: cell(t, 22, 0), born: t.tick }];
+    run(t, 1);
+    expect(t.stolen).toBe(0);
+  });
+
+  it('riders who wait too long go to the old cabs, and that race can lose the level', () => {
+    const s = newGame(level({ rivals: [], target: 3 }));
+    run(s, B.riders.patience + 0.5);
+    expect(s.stolen).toBeGreaterThanOrEqual(3);
+    expect(s.phase).toBe('lost');
+    expect(s.why).toBe('race');
   });
 });
 
 describe('determinism', () => {
   it('same seed and same commands give the same match', () => {
     const play = () => {
-      const s = newGame(NY1);
+      const s = newGame(LEVELS[5]);
       for (let t = 0; t < 4000; t++) {
-        if (t % 300 === 0) s.cabs.forEach((c, k) => command(s, c.id, (t / 7 + k * 11) % 32, (t / 13 + k * 5) % 22));
+        if (t % 300 === 0) s.cabs.forEach((c, k) => command(s, c.id, [{ x: (t / 7 + k * 11) % 32, y: (t / 13 + k * 5) % 22 }, { x: 3, y: 18 }]));
         step(s);
       }
-      return JSON.stringify({ c: s.cabs.map((c) => [c.x, c.y, c.battery]), r: s.rivals, o: [...s.owned].join(''), served: s.served, ph: s.phase });
+      return JSON.stringify({ c: s.cabs.map((c) => [c.x, c.y, c.battery]), r: s.rivals, o: [...s.owned].join(''), served: s.served, st: s.stolen, ph: s.phase });
     };
     expect(play()).toBe(play());
   });

@@ -1,79 +1,1649 @@
 {
-  "tick": 60,
-  "slowmo": 0.15,
-  "map": {
-    "w": 32,
-    "h": 22
-  },
-  "cab": {
-    "speed": 7,
-    "turnRate": 8,
-    "battery": 100,
-    "drain": 6,
-    "recharge": 30,
-    "cutDamage": 40,
-    "limpSpeed": 0.5,
-    "immune": 1.5,
-    "popEvery": 80,
-    "max": 6
-  },
-  "rival": {
-    "speed": 4.2,
-    "turnEvery": 3,
-    "hitRadius": 0.8
-  },
-  "riders": {
-    "onMap": 7
-  },
-  "levels": [
+ "tick": 60,
+ "slowmo": 0.15,
+ "cab": {
+  "speed": 7,
+  "turnRate": 8,
+  "battery": 100,
+  "drain": 6,
+  "recharge": 12,
+  "cutDamage": 45,
+  "limpSpeed": 0.5,
+  "immune": 1.5,
+  "popEvery": 80,
+  "max": 6,
+  "cutCost": 1
+ },
+ "riders": {
+  "onMap": 6,
+  "patience": 35
+ },
+ "levels": [
+  {
+   "id": "ny1",
+   "city": "ny",
+   "name": "New York 1",
+   "gag": "The yellow cabs have owned these streets since 1974. They are not taking questions.",
+   "seed": 7,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    17,
+    7,
+    21
+   ],
+   "cabs": [
+    [
+     0,
+     18
+    ],
+    [
+     7,
+     21
+    ]
+   ],
+   "rivals": [
     {
-      "id": "ny1",
-      "name": "New York 1",
-      "gag": "The yellow cabs have owned these streets since 1974. They are not taking questions.",
-      "rule": "Yellow cabs never turn left. They turn right every third block, or when something is in the way.",
-      "seed": 7,
-      "target": 12,
-      "timeLimit": 180,
-      "stars": [
-        90,
-        130
-      ],
-      "home": [
-        0,
-        17,
-        7,
-        21
-      ],
-      "cabs": [
-        [
-          0,
-          18
-        ],
-        [
-          7,
-          21
-        ]
-      ],
-      "rivals": [
-        [
-          31,
-          0,
-          2,
-          0
-        ],
-        [
-          18,
-          10,
-          1,
-          1
-        ],
-        [
-          31,
-          15,
-          2,
-          2
-        ]
-      ]
+     "kind": "yellow",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      18,
+      10
+     ],
+     "dir": 1,
+     "count": 1
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      15
+     ],
+     "dir": 2,
+     "count": 2
     }
-  ]
+   ]
+  },
+  {
+   "id": "ny2",
+   "city": "ny",
+   "name": "New York 2",
+   "gag": "Four of them now. One is still angry about the apps.",
+   "seed": 7926,
+   "target": 14,
+   "timeLimit": 300,
+   "stars": [
+    5,
+    9
+   ],
+   "home": [
+    0,
+    17,
+    7,
+    21
+   ],
+   "cabs": [
+    [
+     0,
+     18
+    ],
+    [
+     7,
+     21
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      18,
+      10
+     ],
+     "dir": 1,
+     "count": 1
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      15
+     ],
+     "dir": 2,
+     "count": 2
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      12,
+      5
+     ],
+     "dir": 0,
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "ny3",
+   "city": "ny",
+   "name": "New York 3",
+   "gag": "I start in the middle. They start everywhere else.",
+   "seed": 15845,
+   "target": 16,
+   "timeLimit": 300,
+   "stars": [
+    5,
+    11
+   ],
+   "home": [
+    12,
+    10,
+    19,
+    16
+   ],
+   "cabs": [
+    [
+     12,
+     11
+    ],
+    [
+     19,
+     15
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      0
+     ],
+     "dir": 0,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 1,
+     "count": 1
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      21
+     ],
+     "dir": 2,
+     "count": 2
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      21
+     ],
+     "dir": 3,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      24,
+      5
+     ],
+     "dir": 1,
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "ny4",
+   "city": "ny",
+   "name": "New York 4",
+   "gag": "Six yellow cabs. Zero left turns. Still faster than the subway.",
+   "seed": 23764,
+   "target": 18,
+   "timeLimit": 300,
+   "stars": [
+    6,
+    12
+   ],
+   "home": [
+    24,
+    15,
+    31,
+    21
+   ],
+   "cabs": [
+    [
+     24,
+     16
+    ],
+    [
+     31,
+     20
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      0
+     ],
+     "dir": 0,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      6,
+      10
+     ],
+     "dir": 1,
+     "count": 1
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      18,
+      0
+     ],
+     "dir": 1,
+     "count": 2
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      15
+     ],
+     "dir": 0,
+     "count": 1
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      12,
+      21
+     ],
+     "dir": 3,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      5
+     ],
+     "dir": 2,
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "bangkok1",
+   "city": "bangkok",
+   "name": "Bangkok 1",
+   "gag": "Bangkok. The tuk-tuks have one gear and it is fun.",
+   "seed": 63359,
+   "target": 10,
+   "timeLimit": 300,
+   "stars": [
+    3,
+    7
+   ],
+   "home": [
+    0,
+    16,
+    6,
+    21
+   ],
+   "cabs": [
+    [
+     0,
+     17
+    ],
+    [
+     6,
+     20
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tuktuk",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      14,
+      10
+     ],
+     "dir": 1,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      26,
+      15
+     ],
+     "dir": 2,
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "bangkok2",
+   "city": "bangkok",
+   "name": "Bangkok 2",
+   "gag": "Four tuk-tuks. One is giving a tour nobody booked.",
+   "seed": 71278,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    16,
+    6,
+    21
+   ],
+   "cabs": [
+    [
+     0,
+     17
+    ],
+    [
+     6,
+     20
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tuktuk",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      14,
+      10
+     ],
+     "dir": 1,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      26,
+      15
+     ],
+     "dir": 2,
+     "count": 1
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      7,
+      5
+     ],
+     "dir": 0,
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "bangkok3",
+   "city": "bangkok",
+   "name": "Bangkok 3",
+   "gag": "A black cab got lost on the way to Heathrow. It lives here now.",
+   "seed": 79197,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    24,
+    16,
+    31,
+    21
+   ],
+   "cabs": [
+    [
+     24,
+     20
+    ],
+    [
+     31,
+     17
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tuktuk",
+     "at": [
+      0,
+      0
+     ],
+     "dir": 0,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      14,
+      15
+     ],
+     "dir": 3,
+     "count": 1
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      7,
+      10
+     ],
+     "dir": 1,
+     "count": 0
+    },
+    {
+     "kind": "black",
+     "at": [
+      0,
+      20
+     ],
+     "dir": 0,
+     "corner": [
+      0,
+      21
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bangkok4",
+   "city": "bangkok",
+   "name": "Bangkok 4",
+   "gag": "The whole fleet. Hold on to something.",
+   "seed": 87116,
+   "target": 13,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    9
+   ],
+   "home": [
+    7,
+    10,
+    15,
+    16
+   ],
+   "cabs": [
+    [
+     7,
+     12
+    ],
+    [
+     14,
+     14
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tuktuk",
+     "at": [
+      0,
+      0
+     ],
+     "dir": 0,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 1,
+     "count": 1
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      31,
+      21
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      0,
+      21
+     ],
+     "dir": 3,
+     "count": 1
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      26,
+      5
+     ],
+     "dir": 1,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      22,
+      10
+     ],
+     "dir": 0,
+     "count": 0
+    }
+   ]
+  },
+  {
+   "id": "london1",
+   "city": "london",
+   "name": "London 1",
+   "gag": "London. The black cabs studied every street for four years. They will mention it.",
+   "seed": 31683,
+   "target": 10,
+   "timeLimit": 300,
+   "stars": [
+    3,
+    7
+   ],
+   "home": [
+    0,
+    12,
+    7,
+    17
+   ],
+   "cabs": [
+    [
+     0,
+     13
+    ],
+    [
+     7,
+     16
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "black",
+     "at": [
+      30,
+      0
+     ],
+     "dir": 2,
+     "corner": [
+      31,
+      0
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      18,
+      20
+     ],
+     "dir": 3,
+     "corner": [
+      31,
+      21
+     ]
+    }
+   ]
+  },
+  {
+   "id": "london2",
+   "city": "london",
+   "name": "London 2",
+   "gag": "Three of them. They all know a shortcut.",
+   "seed": 39602,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    12,
+    7,
+    17
+   ],
+   "cabs": [
+    [
+     0,
+     13
+    ],
+    [
+     7,
+     16
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "black",
+     "at": [
+      30,
+      0
+     ],
+     "dir": 2,
+     "corner": [
+      31,
+      0
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      18,
+      20
+     ],
+     "dir": 3,
+     "corner": [
+      31,
+      21
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      12,
+      8
+     ],
+     "dir": 0,
+     "corner": [
+      12,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "london3",
+   "city": "london",
+   "name": "London 3",
+   "gag": "The yellow cabs followed me across the Atlantic. Nobody asked them to.",
+   "seed": 47521,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    0,
+    7,
+    5
+   ],
+   "cabs": [
+    [
+     0,
+     1
+    ],
+    [
+     7,
+     4
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "black",
+     "at": [
+      30,
+      20
+     ],
+     "dir": 2,
+     "corner": [
+      31,
+      21
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      18,
+      12
+     ],
+     "dir": 0,
+     "corner": [
+      31,
+      12
+     ]
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 1,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      20
+     ],
+     "dir": 0,
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "london4",
+   "city": "london",
+   "name": "London 4",
+   "gag": "Five cabs, one river, three bridges. Mind the gap.",
+   "seed": 55440,
+   "target": 13,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    9
+   ],
+   "home": [
+    24,
+    12,
+    31,
+    17
+   ],
+   "cabs": [
+    [
+     24,
+     13
+    ],
+    [
+     31,
+     16
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "black",
+     "at": [
+      0,
+      0
+     ],
+     "dir": 0,
+     "corner": [
+      0,
+      0
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      6,
+      20
+     ],
+     "dir": 0,
+     "corner": [
+      0,
+      21
+     ]
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      12
+     ],
+     "dir": 0,
+     "count": 2
+    }
+   ]
+  },
+  {
+   "id": "mexico1",
+   "city": "mexico",
+   "name": "Mexico City 1",
+   "gag": "Mexico City. The beetles have no reverse gear and no regrets.",
+   "seed": 95035,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    12,
+    6,
+    19
+   ],
+   "cabs": [
+    [
+     0,
+     13
+    ],
+    [
+     5,
+     18
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "beetle",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 2
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      15,
+      0
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      20,
+      6
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      30,
+      12
+     ],
+     "dir": 3
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      11,
+      15
+     ],
+     "dir": 0
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      26,
+      18
+     ],
+     "dir": 2
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      10,
+      7
+     ],
+     "dir": 0
+    }
+   ]
+  },
+  {
+   "id": "mexico2",
+   "city": "mexico",
+   "name": "Mexico City 2",
+   "gag": "More beetles. Still no regrets.",
+   "seed": 102954,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    12,
+    6,
+    19
+   ],
+   "cabs": [
+    [
+     0,
+     13
+    ],
+    [
+     5,
+     18
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "beetle",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 2
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      15,
+      0
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      20,
+      6
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      30,
+      12
+     ],
+     "dir": 3
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      11,
+      15
+     ],
+     "dir": 0
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      26,
+      18
+     ],
+     "dir": 2
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      10,
+      7
+     ],
+     "dir": 0
+    }
+   ]
+  },
+  {
+   "id": "mexico3",
+   "city": "mexico",
+   "name": "Mexico City 3",
+   "gag": "The tuk-tuks took a wrong turn somewhere over the Pacific.",
+   "seed": 110873,
+   "target": 15,
+   "timeLimit": 300,
+   "stars": [
+    5,
+    10
+   ],
+   "home": [
+    25,
+    0,
+    31,
+    7
+   ],
+   "cabs": [
+    [
+     25,
+     1
+    ],
+    [
+     30,
+     6
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "beetle",
+     "at": [
+      0,
+      12
+     ],
+     "dir": 0
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      15,
+      0
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      11,
+      16
+     ],
+     "dir": 0
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      20,
+      19
+     ],
+     "dir": 2
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      5,
+      6
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      10,
+      13
+     ],
+     "dir": 3
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      0,
+      18
+     ],
+     "dir": 0,
+     "count": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      15,
+      12
+     ],
+     "dir": 1,
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "mexico4",
+   "city": "mexico",
+   "name": "Mexico City 4",
+   "gag": "I start in the plaza. Everybody drives through the plaza.",
+   "seed": 118792,
+   "target": 13,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    9
+   ],
+   "home": [
+    11,
+    14,
+    20,
+    19
+   ],
+   "cabs": [
+    [
+     11,
+     14
+    ],
+    [
+     20,
+     19
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "beetle",
+     "at": [
+      0,
+      0
+     ],
+     "dir": 0
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      31,
+      0
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      0,
+      12
+     ],
+     "dir": 0
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      31,
+      12
+     ],
+     "dir": 2
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      5,
+      6
+     ],
+     "dir": 1
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      25,
+      6
+     ],
+     "dir": 3
+    },
+    {
+     "kind": "black",
+     "at": [
+      0,
+      18
+     ],
+     "dir": 0,
+     "corner": [
+      0,
+      19
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tokyo1",
+   "city": "tokyo",
+   "name": "Tokyo 1",
+   "gag": "Tokyo. The sedans run on a timetable. A lap without delay and they claim the block.",
+   "seed": 126711,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    16,
+    9,
+    21
+   ],
+   "cabs": [
+    [
+     0,
+     17
+    ],
+    [
+     6,
+     20
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       0,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       10,
+       8
+      ],
+      [
+       0,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       20,
+       0
+      ],
+      [
+       31,
+       0
+      ],
+      [
+       31,
+       8
+      ],
+      [
+       20,
+       8
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tokyo2",
+   "city": "tokyo",
+   "name": "Tokyo 2",
+   "gag": "Three timetables, punctual to the second.",
+   "seed": 134630,
+   "target": 14,
+   "timeLimit": 300,
+   "stars": [
+    5,
+    9
+   ],
+   "home": [
+    0,
+    16,
+    9,
+    21
+   ],
+   "cabs": [
+    [
+     0,
+     17
+    ],
+    [
+     6,
+     20
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       0,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       10,
+       8
+      ],
+      [
+       0,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       20,
+       0
+      ],
+      [
+       31,
+       0
+      ],
+      [
+       31,
+       8
+      ],
+      [
+       20,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       20,
+       12
+      ],
+      [
+       30,
+       12
+      ],
+      [
+       30,
+       20
+      ],
+      [
+       20,
+       20
+      ]
+     ]
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      12
+     ],
+     "dir": 0,
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "tokyo3",
+   "city": "tokyo",
+   "name": "Tokyo 3",
+   "gag": "Two black cabs came for the sushi.",
+   "seed": 142549,
+   "target": 16,
+   "timeLimit": 300,
+   "stars": [
+    5,
+    11
+   ],
+   "home": [
+    10,
+    12,
+    21,
+    17
+   ],
+   "cabs": [
+    [
+     10,
+     13
+    ],
+    [
+     21,
+     16
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       0,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       10,
+       8
+      ],
+      [
+       0,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       20,
+       0
+      ],
+      [
+       31,
+       0
+      ],
+      [
+       31,
+       8
+      ],
+      [
+       20,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      0,
+      21
+     ],
+     "dir": 0,
+     "corner": [
+      0,
+      21
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      31,
+      21
+     ],
+     "dir": 2,
+     "corner": [
+      31,
+      21
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tokyo4",
+   "city": "tokyo",
+   "name": "Tokyo 4",
+   "gag": "Everybody is here. Even the tuk-tuk.",
+   "seed": 150468,
+   "target": 18,
+   "timeLimit": 300,
+   "stars": [
+    6,
+    12
+   ],
+   "home": [
+    10,
+    12,
+    21,
+    17
+   ],
+   "cabs": [
+    [
+     10,
+     13
+    ],
+    [
+     21,
+     16
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       0,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       10,
+       8
+      ],
+      [
+       0,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       20,
+       0
+      ],
+      [
+       31,
+       0
+      ],
+      [
+       31,
+       8
+      ],
+      [
+       20,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       25,
+       12
+      ],
+      [
+       31,
+       12
+      ],
+      [
+       31,
+       21
+      ],
+      [
+       25,
+       21
+      ]
+     ]
+    },
+    {
+     "kind": "black",
+     "at": [
+      0,
+      21
+     ],
+     "dir": 0,
+     "corner": [
+      0,
+      21
+     ]
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      15,
+      20
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "black",
+     "at": [
+      31,
+      21
+     ],
+     "dir": 2,
+     "corner": [
+      31,
+      21
+     ]
+    }
+   ]
+  }
+ ],
+ "rivals": {
+  "yellow": {
+   "speed": 4.2,
+   "hit": 0.8,
+   "turnEvery": 3,
+   "steals": true
+  },
+  "black": {
+   "speed": 3.3,
+   "hit": 0.8,
+   "steals": true
+  },
+  "tuktuk": {
+   "speed": 5.2,
+   "hit": 0.7,
+   "steals": false
+  },
+  "beetle": {
+   "speed": 3.0,
+   "hit": 0.75,
+   "steals": true
+  },
+  "sedan": {
+   "speed": 3.8,
+   "hit": 0.8,
+   "bow": 1.0,
+   "loseShare": 0.35,
+   "steals": true
+  }
+ }
 }
