@@ -1,0 +1,244 @@
+// Every sound is synthesised here with Web Audio: no files. Music, effects and the riders' little voices.
+import { SONGS, type Song } from './songs';
+
+type Vowel = 'a' | 'e' | 'i' | 'o' | 'u';
+// formants, nudged up so the voices sound small and cartoonish
+const FORMANTS: Record<Vowel, [number, number, number]> = {
+  a: [880, 1500, 2900], e: [560, 2050, 2900], i: [330, 2500, 3300], o: [560, 950, 2700], u: [380, 900, 2500],
+};
+export type Word = 'taxi' | 'hey' | 'yay' | 'overhere' | 'oi';
+
+const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+export class Audio {
+  ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private musicBus!: GainNode;
+  private sfxBus!: GainNode;
+  private noiseBuf!: AudioBuffer;
+  music = true;
+  sound = true;
+  /** Called on every 16th note of the music clock (even when music is muted) with its audio time. */
+  onStep: ((step: number, time: number) => void) | null = null;
+  private song: Song | null = null;
+  private step = 0;
+  private nextTime = 0;
+  private timer = 0;
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      const c = this.ctx;
+      this.master = c.createGain();
+      this.master.gain.value = 0.8;
+      const comp = c.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 4;
+      this.master.connect(comp).connect(c.destination);
+      this.musicBus = c.createGain();
+      this.sfxBus = c.createGain();
+      this.musicBus.connect(this.master);
+      this.sfxBus.connect(this.master);
+      this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.apply();
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  apply() {
+    if (!this.ctx) return;
+    this.musicBus.gain.setTargetAtTime(this.music ? 0.34 : 0, this.ctx.currentTime, 0.05);
+    this.sfxBus.gain.setTargetAtTime(this.sound ? 0.9 : 0, this.ctx.currentTime, 0.05);
+  }
+
+  get now() { return this.ctx ? this.ctx.currentTime : 0; }
+
+  // ---------- building blocks ----------
+
+  private env(g: GainNode, t: number, peak: number, a: number, d: number) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  }
+
+  private tone(t: number, f: number, dur: number, type: OscillatorType, peak: number, bus: AudioNode, slide?: number, cutoff?: number) {
+    const c = this.ctx!;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+    let node: AudioNode = o;
+    if (cutoff) {
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = cutoff;
+      o.connect(lp); node = lp;
+    }
+    node.connect(g).connect(bus);
+    this.env(g, t, peak, 0.005, dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+
+  private noise(t: number, dur: number, peak: number, bus: AudioNode, type: BiquadFilterType, freq: number, q = 1) {
+    const c = this.ctx!;
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = this.noiseBuf;
+    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    src.connect(f).connect(g).connect(bus);
+    this.env(g, t, peak, 0.002, dur);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+  }
+
+  // ---------- the riders' voices: a sawtooth through three formant filters ----------
+
+  say(word: Word, pitch = 240, at?: number) {
+    if (!this.ctx || !this.sound) return;
+    const c = this.ctx, t0 = at ?? c.currentTime + 0.01;
+    const src = c.createOscillator(), vib = c.createOscillator(), vibG = c.createGain(), amp = c.createGain(), out = c.createGain();
+    src.type = 'sawtooth';
+    vib.frequency.value = 7; vibG.gain.value = pitch * 0.025;
+    vib.connect(vibG).connect(src.frequency);
+    const bands = [0, 1, 2].map((k) => {
+      const f = c.createBiquadFilter(), g = c.createGain();
+      f.type = 'bandpass'; f.Q.value = [9, 12, 14][k];
+      g.gain.value = [1, 0.55, 0.25][k];
+      src.connect(f).connect(g).connect(amp);
+      return f;
+    });
+    amp.connect(out).connect(this.sfxBus);
+    out.gain.value = 1.4;
+    amp.gain.setValueAtTime(0.0001, t0);
+    let t = t0;
+    const vowel = (v: Vowel, dur: number, p0: number, p1: number, to?: Vowel) => {
+      FORMANTS[v].forEach((f, k) => bands[k].frequency.setValueAtTime(f, t));
+      if (to) FORMANTS[to].forEach((f, k) => bands[k].frequency.linearRampToValueAtTime(f, t + dur));
+      src.frequency.setValueAtTime(pitch * p0, t);
+      src.frequency.linearRampToValueAtTime(pitch * p1, t + dur);
+      amp.gain.setValueAtTime(0.0001, t);
+      amp.gain.linearRampToValueAtTime(0.5, t + 0.02);
+      amp.gain.setValueAtTime(0.5, t + dur - 0.03);
+      amp.gain.linearRampToValueAtTime(0.0001, t + dur);
+      t += dur;
+    };
+    const cons = (dur: number, freq: number, peak: number) => { this.noise(t, dur, peak, out, 'bandpass', freq, 1.5); t += dur * 0.8; };
+    switch (word) {
+      case 'taxi': cons(0.03, 4200, 0.5); vowel('a', 0.13, 1, 0.95); cons(0.07, 5200, 0.45); vowel('i', 0.2, 1.25, 1.5); break;
+      case 'hey': cons(0.05, 1800, 0.25); vowel('e', 0.24, 1.1, 1.45, 'i'); break;
+      case 'yay': vowel('i', 0.08, 1.2, 1.3); vowel('a', 0.12, 1.3, 1.5); vowel('e', 0.16, 1.5, 1.8, 'i'); break;
+      case 'overhere': vowel('o', 0.1, 1.1, 1.05); vowel('e', 0.09, 1.05, 1.0); cons(0.04, 1600, 0.2); vowel('e', 0.08, 1.2, 1.25); vowel('i', 0.18, 1.3, 1.5); break;
+      case 'oi': vowel('o', 0.1, 1.4, 1.3, 'i'); vowel('i', 0.12, 1.3, 1.0); break;
+    }
+    src.start(t0); vib.start(t0);
+    src.stop(t + 0.05); vib.stop(t + 0.05);
+  }
+
+  // ---------- effects ----------
+
+  private play(fn: (t: number, bus: AudioNode) => void) {
+    if (!this.ctx || !this.sound) return;
+    fn(this.ctx.currentTime + 0.005, this.sfxBus);
+  }
+
+  click() { this.play((t, b) => this.tone(t, 900, 0.04, 'square', 0.12, b, 600)); }
+  select() { this.play((t, b) => { this.tone(t, 660, 0.07, 'square', 0.13, b, 990, 3000); this.tone(t + 0.07, 1320, 0.09, 'triangle', 0.12, b); }); }
+  flag(n: number) { this.play((t, b) => { const f = midi(72 + [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, n)]); this.tone(t, f, 0.12, 'triangle', 0.2, b); this.noise(t, 0.03, 0.12, b, 'highpass', 5000); }); }
+  go() { this.play((t, b) => { this.tone(t, 520, 0.08, 'square', 0.1, b, 780, 2500); this.tone(t + 0.08, 780, 0.12, 'square', 0.1, b, 1040, 2500); }); }
+  undo() { this.play((t, b) => this.tone(t, 500, 0.09, 'triangle', 0.15, b, 300)); }
+  capture(cells: number, riders: number) {
+    this.play((t, b) => {
+      const notes = riders ? [0, 4, 7, 12, 16] : [0, 4, 7];
+      notes.forEach((n, k) => this.tone(t + k * 0.06, midi(67 + n), 0.22, 'square', 0.1, b, undefined, 3500));
+      this.noise(t, 0.25 + Math.min(0.4, cells / 300), 0.12, b, 'bandpass', 2500, 0.6);
+    });
+  }
+  cut() {
+    this.play((t, b) => {
+      this.noise(t, 0.3, 0.35, b, 'lowpass', 1400);
+      this.tone(t, 220, 0.3, 'sawtooth', 0.18, b, 70, 1200);
+    });
+  }
+  honk(kind: string) {
+    const base = { yellow: 392, black: 330, tuktuk: 620, beetle: 470, sedan: 523 }[kind] ?? 400;
+    this.play((t, b) => {
+      for (const k of kind === 'tuktuk' ? [0, 0.11, 0.22] : [0, 0.16]) {
+        this.tone(t + k, base, 0.12, 'square', 0.09, b, undefined, 1800);
+        this.tone(t + k, base * 1.26, 0.12, 'square', 0.07, b, undefined, 1800);
+      }
+    });
+  }
+  towed() { this.play((t, b) => [0, 0.25, 0.5, 0.8].forEach((k, i) => this.tone(t + k, midi(60 - i * 2), i === 3 ? 0.7 : 0.24, 'sawtooth', 0.12, b, i === 3 ? midi(52) : undefined, 1200))); }
+  pop() { this.play((t, b) => { this.tone(t, 300, 0.12, 'sine', 0.3, b, 1200); this.tone(t + 0.1, midi(84), 0.2, 'triangle', 0.15, b); }); }
+  stolen() { this.play((t, b) => { this.tone(t, midi(64), 0.1, 'square', 0.07, b, undefined, 1500); this.tone(t + 0.1, midi(59), 0.18, 'square', 0.07, b, undefined, 1500); }); }
+  polite() { this.play((t, b) => [0, 0.12].forEach((k, i) => this.tone(t + k, midi(79 - i * 5), 0.16, 'sine', 0.15, b))); }
+  claim() { this.play((t, b) => [0, 0.14, 0.28].forEach((k, i) => this.tone(t + k, midi(62 - i * 3), 0.2, 'square', 0.09, b, undefined, 1600))); }
+  win() { this.play((t, b) => [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, k) => this.tone(t + k * 0.1, midi(67 + n), k === 7 ? 0.6 : 0.16, 'square', 0.12, b, undefined, 4000))); }
+  lose() { this.play((t, b) => [0, -1, -3, -5].forEach((n, k) => this.tone(t + k * 0.22, midi(62 + n), k === 3 ? 0.8 : 0.2, 'sawtooth', 0.1, b, undefined, 1400))); }
+  star(n: number) { this.play((t, b) => this.tone(t, midi(76 + n * 4), 0.25, 'triangle', 0.2, b)); }
+
+  // ---------- music: a tiny step sequencer ----------
+
+  playSong(id: keyof typeof SONGS) {
+    if (!this.ctx) return;
+    if (this.song === SONGS[id]) return;
+    this.song = SONGS[id];
+    this.step = 0;
+    this.nextTime = this.ctx.currentTime + 0.1;
+    if (!this.timer) this.timer = window.setInterval(() => this.pump(), 25);
+  }
+
+  private pump() {
+    const c = this.ctx, song = this.song;
+    if (!c || !song) return;
+    const sd = 60 / song.bpm / 4;
+    while (this.nextTime < c.currentTime + 0.12) {
+      const swing = this.step % 2 ? sd * song.swing : 0;
+      const t = this.nextTime + swing;
+      if (this.music) this.note(song, this.step, t, sd);
+      this.onStep?.(this.step, t);
+      this.nextTime += sd;
+      this.step++;
+    }
+  }
+
+  private note(s: Song, step: number, t: number, sd: number) {
+    const b = this.musicBus, i = step % 16, bar = Math.floor(step / 16);
+    const chord = s.chords[bar % s.chords.length];
+    const at = (p: string) => p[i] === 'x' || p[i] === 'X';
+    if (at(s.kick)) { this.tone(t, 150, 0.22, 'sine', s.kick[i] === 'X' ? 0.9 : 0.7, b, 42); }
+    if (at(s.snare)) { this.noise(t, 0.14, 0.32, b, 'highpass', 1600); this.tone(t, 190, 0.08, 'triangle', 0.25, b, 140); }
+    if (at(s.hat)) this.noise(t, s.hat[i] === 'X' ? 0.12 : 0.04, 0.12, b, 'highpass', 7500);
+    if (s.shaker && at(s.shaker)) this.noise(t, 0.07, 0.07, b, 'bandpass', 4500, 2);
+    const bn = s.bass[i];
+    if (bn && bn !== '.' && bn !== '-') {
+      let len = 1;
+      while (s.bass[(i + len) % 16] === '-' && len < 16) len++;
+      const n = s.root - 24 + chord[0] + [0, chord[1], chord[2], 12, 10][Number(bn)];
+      this.tone(t, midi(n), sd * len * 0.95, s.bassWave, 0.32, b, undefined, 700);
+    }
+    if (at(s.stab)) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root + chord[0] + n), sd * 1.6, 'triangle', 0.07, b, undefined, 2200);
+    const lead = s.lead[(bar % (s.lead.length / 16 | 0)) * 16 + i] ?? '.';
+    if (lead !== '.' && lead !== '-') {
+      let len = 1;
+      const li = (bar % (s.lead.length / 16 | 0)) * 16 + i;
+      while (s.lead[li + len] === '-') len++;
+      const deg = parseInt(lead, 36);
+      const n = s.root + 12 + s.scale[deg % s.scale.length] + 12 * Math.floor(deg / s.scale.length);
+      this.leadNote(s, t, midi(n), sd * len);
+    }
+  }
+
+  private leadNote(s: Song, t: number, f: number, dur: number) {
+    const b = this.musicBus;
+    switch (s.leadVoice) {
+      case 'pluck': this.tone(t, f, Math.min(0.35, dur), 'triangle', 0.16, b); this.tone(t, f * 2, 0.08, 'sine', 0.06, b); break;
+      case 'brass': this.tone(t, f, dur * 0.9, 'sawtooth', 0.09, b, undefined, 1800); break;
+      case 'chip': this.tone(t, f, dur * 0.8, 'square', 0.07, b, undefined, 5000); break;
+      case 'whistle': this.tone(t, f * 2, dur * 0.9, 'sine', 0.1, b); break;
+      default: this.tone(t, f, dur * 0.9, 'triangle', 0.14, b);
+    }
+  }
+}
+
+export const audio = new Audio();

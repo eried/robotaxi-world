@@ -11,7 +11,7 @@ export type Kind = (typeof KINDS)[number];
 
 export interface RivalDef { kind: Kind; at?: number[]; dir?: number; count?: number; corner?: number[]; route?: number[][] }
 export interface Level {
-  id: string; city: CityId; name: string; gag: string; rule: string;
+  id: string; city: CityId; name: string; gag: string;
   seed: number; target: number; timeLimit: number; stars: number[];
   home: number[]; cabs: number[][]; rivals: RivalDef[];
 }
@@ -117,7 +117,7 @@ function plan(s: State, from: Pt, fromCell: number, goals: number[]): Waypoint[]
 /** Send a cab through one or more board points, in order. Taps on buildings snap to the nearest street. */
 export function command(s: State, cabId: number, pts: Pt[]) {
   const c = s.cabs.find((k) => k.id === cabId);
-  if (!c || s.phase !== 'play' || !pts.length) return;
+  if (!c || s.phase !== 'play') return;
   c.path = plan(s, { x: c.x, y: c.y }, c.cell, pts.map((p) => streetNear(s, p.x, p.y)));
 }
 

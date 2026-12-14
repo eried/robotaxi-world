@@ -5,7 +5,7 @@ import { clone, command, DT, newGame, rand, starsFor, step, type Level, type Sta
 export type BotName = 'idle' | 'reckless' | 'human' | 'smart';
 export interface Result { level: string; bot: BotName; phase: string; why?: string; time: number; served: number; stolen: number; stars: number; cuts: number }
 
-interface Mind { rng: number }
+export interface Mind { rng: number }
 
 function candidates(s: State, cab: { cell: number }, m: Mind, k: number): number[][] {
   const out: number[][] = [];
@@ -59,19 +59,32 @@ function rollout(s: State, cabId: number, cells: number[]): number {
   return -50;
 }
 
+function best(s: State, cabId: number, opts: number[][]): number[] | null {
+  let top = 0, plan: number[] | null = null;
+  for (const o of opts) {
+    const sc = rollout(s, cabId, o);
+    if (sc > top) { top = sc; plan = o; }
+  }
+  return plan;
+}
+
+/** The smart bot's pick of flags for one cab, as board points, or null if nothing looks safe. */
+export function suggest(s: State, cabId: number, m: Mind) {
+  const cab = s.cabs.find((c) => c.id === cabId);
+  if (!cab) return null;
+  const plan = best(s, cabId, candidates(s, cab, m, 18));
+  return plan && toPts(s, plan);
+}
+
 // human: thinks every 1.5 s, moves one cab per thought, weighs only a few loops
-function act(s: State, bot: BotName, m: Mind) {
+export function act(s: State, bot: BotName, m: Mind) {
   if (bot === 'idle' || s.tick % (bot === 'human' ? 90 : 15)) return;
   for (const cab of s.cabs) {
     if (cab.path.length || cab.limp || !s.owned[cab.cell] || cab.battery < (bot === 'human' ? 70 : 85)) continue;
     const opts = candidates(s, cab, m, bot === 'smart' ? 18 : bot === 'human' ? 5 : 1);
     if (!opts.length) continue;
     if (bot === 'reckless') { command(s, cab.id, toPts(s, opts[0])); continue; }
-    let best = 0, plan: number[] | null = null;
-    for (const o of opts) {
-      const sc = rollout(s, cab.id, o);
-      if (sc > best) { best = sc; plan = o; }
-    }
+    const plan = best(s, cab.id, opts);
     if (plan) { command(s, cab.id, toPts(s, plan)); if (bot === 'human') return; }
   }
 }

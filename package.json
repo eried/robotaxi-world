@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "bands": "tsx scripts/bands.ts all 3",
-    "maps": "python scripts/make-maps.py"
+    "maps": "python scripts/make-maps.py",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
