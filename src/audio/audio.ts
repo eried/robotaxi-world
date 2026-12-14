@@ -257,6 +257,7 @@ export class Audio {
     this.step = 0;
     this.nextTime = this.ctx.currentTime + 0.1;
     if (!this.timer) this.timer = window.setInterval(() => this.pump(), 25);
+    this.apply(); // the new song's own level
   }
 
   private pump() {

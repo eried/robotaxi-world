@@ -227,7 +227,7 @@
    "target": 18,
    "timeLimit": 300,
    "stars": [
-    6,
+    7,
     12
    ],
    "home": [
@@ -312,8 +312,8 @@
    "target": 10,
    "timeLimit": 300,
    "stars": [
-    3,
-    7
+    2,
+    6
    ],
    "home": [
     0,
@@ -367,11 +367,11 @@
    "name": "Bangkok 2",
    "gag": "Four tuk-tuks. One is giving a tour nobody booked.",
    "seed": 71278,
-   "target": 12,
+   "target": 10,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    2,
+    5
    ],
    "home": [
     0,
@@ -495,7 +495,7 @@
    "name": "Bangkok 4",
    "gag": "The whole fleet. Hold on to something.",
    "seed": 87116,
-   "target": 13,
+   "target": 12,
    "timeLimit": 300,
    "stars": [
     4,
@@ -705,8 +705,8 @@
    "target": 12,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    5,
+    9
    ],
    "home": [
     0,
@@ -778,8 +778,8 @@
    "target": 13,
    "timeLimit": 300,
    "stars": [
-    4,
-    9
+    6,
+    10
    ],
    "home": [
     24,
@@ -911,11 +911,11 @@
    "name": "Mexico City 2",
    "gag": "More beetles. Still no regrets.",
    "seed": 102954,
-   "target": 12,
+   "target": 14,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    5,
+    9
    ],
    "home": [
     0,
@@ -973,6 +973,14 @@
       15
      ],
      "dir": 0
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      20,
+      19
+     ],
+     "dir": 2
     }
    ]
   },
@@ -982,7 +990,7 @@
    "name": "Mexico City 3",
    "gag": "The tuk-tuks took a wrong turn somewhere over the Pacific.",
    "seed": 110873,
-   "target": 15,
+   "target": 13,
    "timeLimit": 300,
    "stars": [
     5,
@@ -1082,7 +1090,7 @@
    "target": 12,
    "timeLimit": 300,
    "stars": [
-    4,
+    5,
     8
    ],
    "home": [
@@ -1153,6 +1161,14 @@
       0,
       19
      ]
+    },
+    {
+     "kind": "beetle",
+     "at": [
+      5,
+      6
+     ],
+     "dir": 1
     }
    ]
   },
@@ -1165,8 +1181,8 @@
    "target": 12,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    3,
+    6
    ],
    "home": [
     0,
@@ -1226,6 +1242,14 @@
        8
       ]
      ]
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      12
+     ],
+     "dir": 0
     }
    ]
   },
@@ -1426,6 +1450,35 @@
       31,
       21
      ]
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      12
+     ],
+     "dir": 0
+    },
+    {
+     "kind": "sedan",
+     "route": [
+      [
+       25,
+       12
+      ],
+      [
+       31,
+       12
+      ],
+      [
+       31,
+       21
+      ],
+      [
+       25,
+       21
+      ]
+     ]
     }
    ]
   },
@@ -1438,7 +1491,7 @@
    "target": 18,
    "timeLimit": 300,
    "stars": [
-    6,
+    8,
     12
    ],
    "home": [
@@ -1561,6 +1614,14 @@
       12
      ],
      "dir": 0
+    },
+    {
+     "kind": "tuktuk",
+     "at": [
+      15,
+      0
+     ],
+     "dir": 0
     }
    ]
   }
@@ -1573,7 +1634,7 @@
    "steals": true
   },
   "black": {
-   "speed": 3.3,
+   "speed": 3.0,
    "hit": 0.8,
    "steals": true
   },
@@ -1583,7 +1644,7 @@
    "steals": "corners"
   },
   "beetle": {
-   "speed": 2.7,
+   "speed": 3.4,
    "hit": 0.75,
    "steals": true
   },

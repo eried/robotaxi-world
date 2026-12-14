@@ -226,6 +226,7 @@ function end(s: State, phase: 'won' | 'lost', why: LoseWhy = 'towed') {
   if (s.phase !== 'play') return;
   s.phase = phase;
   if (phase === 'lost') s.why = why;
+  for (const c of s.cabs) c.air = false; // nothing is left hovering behind the result card
   s.events.push(phase === 'won' ? { type: 'won' } : { type: 'lost', why });
 }
 
@@ -244,6 +245,9 @@ function stepCab(s: State, c: Cab) {
     const sp = (c.air ? B.roadster.flySpeed : B.cab.speed) * DT * (c.limp ? B.cab.limpSpeed : 1);
     if (d <= sp) {
       c.x = t.x; c.y = t.y; c.path.shift();
+      // a U-turn at a waypoint pivots on the spot instead of swinging its nose through a building corner
+      const nt = c.path[0];
+      if (nt && !c.air) { const w = Math.atan2(nt.y - c.y, nt.x - c.x); if (Math.abs(wrap(w - c.heading)) > 1.5) c.heading = w; }
       if (t.fly) {
         c.air = false;
         c.immune = Math.max(c.immune, B.roadster.landImmune); // a hop is an escape: a moment to get clear of the lane it jumped
@@ -277,9 +281,10 @@ function enter(s: State, c: Cab, cell: number) {
   if (s.owned[cell]) {
     c.limp = false;
     if (c.trail.length) capture(s, c);
-  } else if (s.trail[cell] < 0) {
-    s.trail[cell] = c.id;
-    c.trail.push(cell);
+  } else {
+    // crossing another cab's open trail still counts as my loop, or the fill leaks out through the gap
+    if (s.trail[cell] < 0) s.trail[cell] = c.id;
+    if (c.trail[c.trail.length - 1] !== cell) c.trail.push(cell);
   }
 }
 
@@ -320,7 +325,9 @@ function parking(s: State, from: number): number {
   const ok = (i: number, gap: number) => !!s.owned[i] && !s.map.blocked[i] &&
     s.cabs.every((k) => Math.hypot((i % s.w) + 0.5 - k.x, Math.floor(i / s.w) + 0.5 - k.y) >= gap);
   const far = nearest(s.w, s.h, from, (i) => ok(i, 2));
-  return far >= 0 && ok(far, 2) ? far : nearest(s.w, s.h, from, (i) => ok(i, 1));
+  if (ok(far, 2)) return far;
+  const near = nearest(s.w, s.h, from, (i) => ok(i, 1));
+  return ok(near, 1) ? near : -1; // nearest() hands back its start when nothing matches
 }
 
 function capture(s: State, c: Cab) {
@@ -331,6 +338,13 @@ function capture(s: State, c: Cab) {
   for (const i of enclosed(s)) { owned[i] = 1; trail[i] = -1; cells.push(i); }
   for (const i of cells) rivalLand[i] = 0;
   for (const o of s.cabs) o.trail = o.trail.filter((i) => !owned[i]);
+  // an old taxi caught inside new land is put back on the nearest free street, or it would sit there forever
+  for (const r of s.rivals) {
+    if (!owned[r.y * s.w + r.x] && !owned[r.ny * s.w + r.nx]) continue;
+    const to = nearest(s.w, s.h, r.y * s.w + r.x, (i) => !owned[i] && !s.map.blocked[i]);
+    if (owned[to] || s.map.blocked[to]) continue;
+    r.x = r.nx = to % s.w; r.y = r.ny = Math.floor(to / s.w); r.t = 1;
+  }
   const got = s.riders.filter((r) => owned[r.cell]);
   s.riders = s.riders.filter((r) => !owned[r.cell]);
   s.served += got.length;
@@ -366,7 +380,12 @@ function go(s: State, r: Rival, order: number[]): boolean {
     const d = (r.dir + k) % 4;
     if (free(s, r.x + DX[d], r.y + DY[d])) { r.dir = d; r.nx = r.x + DX[d]; r.ny = r.y + DY[d]; return true; }
   }
-  r.nx = r.x; r.ny = r.y;
+  // boxed in by my land with no way out: hop to the nearest street that still has one, so it never freezes
+  const home = r.y * s.w + r.x;
+  const out = nearest(s.w, s.h, home, (i) => i !== home && !s.owned[i] && !s.map.blocked[i] &&
+    [0, 1, 2, 3].some((d) => free(s, (i % s.w) + DX[d], Math.floor(i / s.w) + DY[d])));
+  if (out !== home && !s.owned[out] && !s.map.blocked[out]) { r.x = r.nx = out % s.w; r.y = r.ny = Math.floor(out / s.w); }
+  else { r.nx = r.x; r.ny = r.y; }
   return false;
 }
 
@@ -429,8 +448,12 @@ function decide(s: State, r: Rival, px: number, py: number) {
       const next = r.route[r.leg];
       r.dir = towards([r.x, r.y], next);
       const nx = r.x + DX[r.dir], ny = r.y + DY[r.dir];
-      if (free(s, nx, ny)) { r.nx = nx; r.ny = ny; r.stuck = false; }
-      else {
+      if (free(s, nx, ny)) { r.nx = nx; r.ny = ny; r.stuck = false; r.count = 0; }
+      else if (s.owned[ny * s.w + nx] && !s.map.blocked[ny * s.w + nx] && ++r.count > 12) {
+        // my land cut the timetable: it waits politely for a while (about 3 s), then gives up this corner and drives round
+        r.leg = (r.leg + 1) % r.route.length; r.clean = false; r.stuck = false; r.count = 0;
+        go(s, r, [0, 1, 3, 2]);
+      } else {
         r.nx = r.x; r.ny = r.y; r.clean = false;
         if (!r.stuck) s.events.push({ type: 'polite', rival: r.id, x: r.x + 0.5, y: r.y + 0.5 });
         r.stuck = true;
@@ -455,6 +478,9 @@ function lap(s: State, r: Rival) {
   }
   const lost = s.riders.filter((k) => s.rivalLand[k.cell]);
   s.riders = s.riders.filter((k) => !s.rivalLand[k.cell]);
+  // riders inside a clean lap ride with the timetable: they count for them
+  s.stolen += lost.length; s.taken += lost.length;
+  if (s.stolen >= s.level.target) end(s, 'lost', 'race');
   if (cells || lost.length) s.events.push({ type: 'rivalLand', rival: r.id, cells, riders: lost.length, x: (x0 + x1) / 2 + 0.5, y: (y0 + y1) / 2 + 0.5 });
   fillRiders(s);
   let total = 0, open = 0;

@@ -99,6 +99,26 @@ describe('rival rules', () => {
 });
 
 describe('capture', () => {
+  it('a loop that crosses another cab\'s open trail still takes the inside', () => {
+    const s = newGame(level({ rivals: [], target: 999 }));
+    const [a, b] = s.cabs, P = (x: number, y: number) => ({ x: x + 0.5, y: y + 0.5 });
+    command(s, b.id, [P(7, 13)]);
+    for (let t = 0; t < 120; t++) step(s);
+    expect(b.trail.length).toBeGreaterThan(0);
+    command(s, a.id, [P(0, 15), P(13, 15), P(13, 21), P(7, 21)]);
+    for (let t = 0; t < 900 && !s.owned[cell(s, 10, 16)]; t++) step(s);
+    for (const [x, y] of [[10, 16], [3, 16], [9, 20], [12, 18]]) expect(s.owned[cell(s, x, y)], `${x},${y}`).toBe(1);
+  });
+
+  it('an old taxi caught inside new land is put back on a free street', () => {
+    const s = newGame(level({ rivals: [{ kind: 'beetle', at: [3, 16], dir: 0 }], target: 999 }));
+    const r = s.rivals[0];
+    for (let y = 14; y < 22; y++) for (let x = 0; x < 8; x++) s.owned[cell(s, x, y)] = 1; // land grows over it
+    command(s, s.cabs[0].id, [{ x: 0.5, y: 12.5 }]);
+    for (let t = 0; t < 600; t++) step(s);
+    expect(s.owned[cell(s, r.x, r.y)]).toBeFalsy();
+  });
+
   it('closing a loop through flags takes the enclosed block and serves riders inside it', () => {
     const s = newGame(level({ rivals: [] }));
     s.riders = [{ id: 999, cell: cell(s, 1, 13), born: 0 }];

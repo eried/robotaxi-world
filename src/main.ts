@@ -3,6 +3,7 @@ import '@fontsource-variable/fredoka/wght.css';
 import '@fontsource/patrick-hand/400.css';
 import './style.css';
 import B from './balance.json';
+import type { Waypoint } from './sim/sim';
 import { audio, type Word } from './audio/audio';
 import { CALL_WORDS, cutLine, NAMES, politeLine, RESULT, RULES, stolenLine, towedLine, walkedLine, pick } from './copy';
 import { load, store } from './save';
@@ -259,7 +260,7 @@ function creditsScreen() {
 // ---------- game flow ----------
 
 function startAttract() {
-  attract = true; endTimer = -1;
+  attract = true; endTimer = -1; clearBoard();
   hud.hidden = true; dock.hidden = true;
   s = newGame(LEVELS[0], 11);
   mind = { rng: 99 };
@@ -270,7 +271,7 @@ function startAttract() {
 function begin(l: Level) {
   attract = false;
   s = newGame(l);
-  flags = []; idle = 0; acc = 0; endTimer = -1; lastMe = 0; lastThem = 0;
+  flags = []; idle = 0; acc = 0; endTimer = -1; lastMe = 0; lastThem = 0; clearBoard();
   ui.selected = -1; ui.slow = false; ui.calls.clear(); ui.cursor = null;
   ui.hint = LEVELS.indexOf(l) === 0 ? { cab: s.cabs[0].id, pts: [], pulse: true } : null;
   hintClock = 0;
@@ -285,10 +286,14 @@ function begin(l: Level) {
   refreshHud();
 }
 
+/** The route the selected cab had before I started planning, so Undo back to zero flags gives it back. */
+let before: Waypoint[] = [];
 function select(id: number) {
+  if (s.phase !== 'play') return;
   if (ui.selected === id) return finish();
   if (ui.selected >= 0) finish(false);
   ui.selected = id; ui.slow = true; flags = []; idle = 0;
+  before = (s.cabs.find((c) => c.id === id)?.path ?? []).map((w) => ({ ...w }));
   hold(s, id, true);
   if (ui.hint) ui.hint.pulse = false;
   audio.select();
@@ -321,14 +326,16 @@ function addFlag(p: Pt) {
 function undo() {
   if (ui.selected < 0 || !flags.length) return;
   flags.pop();
-  command(s, ui.selected, flags);
+  const cab = s.cabs.find((c) => c.id === ui.selected);
+  if (flags.length) command(s, ui.selected, flags);
+  else if (cab && !cab.air) cab.path = before.map((w) => ({ ...w })); // nothing planned: back to what it was doing
   idle = 0;
   audio.undo();
   refreshDock();
 }
 
 function nextCab() {
-  if (!s.cabs.length) return;
+  if (!s.cabs.length || s.phase !== 'play') return;
   const i = s.cabs.findIndex((c) => c.id === ui.selected);
   select(s.cabs[(i + 1) % s.cabs.length].id);
 }
@@ -392,6 +399,10 @@ function refreshHud() {
 // ---------- what happened this tick ----------
 
 const bonkAt = new Map<number, number>();
+/** Delayed labels belong to the board they were made on; a new board cancels them. */
+let boardTimers: number[] = [];
+const soon = (fn: () => void, ms: number) => { boardTimers.push(window.setTimeout(fn, ms)); };
+function clearBoard() { boardTimers.forEach(clearTimeout); boardTimers = []; bonkAt.clear(); }
 let lastBonk = 0, lastBonkFloat = 0;
 
 function events() {
@@ -406,14 +417,14 @@ function events() {
         e.riders.forEach((cell, k) => {
           const x = (cell % s.w) + 0.5, y = Math.floor(cell / s.w) + 0.5;
           if (!attract) audio.say('yay', audio.chordNote(k, 1), audio.now + 0.15 + k * 0.12, 0.8);
-          if (!quiet) setTimeout(() => view.float(x, y, 'yay!', '#d9467a'), 120 * k);
+          if (!quiet) soon(() => view.float(x, y, 'yay!', '#d9467a'), 120 * k);
         });
         break;
       case 'cut': {
         view.shake();
         const r = s.rivals.find((k) => k.id === e.rival);
         if (r) { const p = rivalPos(r); view.bubble(p.x, p.y, cutLine(e.kind), r.id); }
-        setTimeout(() => view.float(e.x, e.y + 1.4, '+1 for them', '#4a5a80', true), 600); // below and after the rival's line, not on top of it
+        soon(() => view.float(e.x, e.y + 1.4, '+1 for them', '#4a5a80', true), 600); // below and after the rival's line, not on top of it
         if (!attract) { audio.cut(); audio.honk(e.kind); }
         break;
       }
@@ -424,7 +435,7 @@ function events() {
         break;
       case 'pop':
         view.pop(e.cab);
-        setTimeout(() => view.float(e.x, e.y, 'New cab', '#1d8f78'), 400);
+        soon(() => view.float(e.x, e.y, 'New cab', '#1d8f78'), 400);
         if (!attract) audio.pop();
         break;
       case 'roadster':
@@ -438,6 +449,8 @@ function events() {
         if (!attract) audio.fly();
         break;
       case 'flag':
+        // a flag the cab just reached is done; replanning must not send it back there
+        if (e.cab === ui.selected && flags.length) { flags.shift(); before = []; refreshDock(); }
         if (!attract) audio.flag(0);
         break;
       case 'bonk': {
@@ -459,7 +472,7 @@ function events() {
         break;
       case 'stolen':
         if (e.kind) { view.bubble(e.x, e.y, stolenLine(e.kind), e.rival); if (!attract) audio.stolen(); }
-        else { view.float(e.x, e.y, walkedLine(), '#4a5a80'); setTimeout(() => view.float(e.x, e.y + 1.2, '+1 for them', '#4a5a80'), 300); if (!attract) audio.stolen(); }
+        else { view.float(e.x, e.y, walkedLine(), '#4a5a80'); soon(() => view.float(e.x, e.y + 1.2, '+1 for them', '#4a5a80'), 300); if (!attract) audio.stolen(); }
         break;
       case 'won':
       case 'lost':
