@@ -59,8 +59,9 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const playing = !attract;
   const compact = innerWidth < 620 || innerHeight < 500;
-  const top = playing ? (compact ? 54 : 74) : 0;
-  const bottom = playing ? (compact ? 58 : 76) : 0;
+  const big = innerWidth >= 1600 && innerHeight >= 1000; // matches the car-screen media query in style.css
+  const top = playing ? (compact ? 54 : big ? 96 : 74) : 0;
+  const bottom = playing ? (compact ? 58 : big ? 92 : 76) : 0;
   document.body.classList.toggle('compact', compact);
   view.layout(innerWidth, innerHeight, top, bottom, s.w, s.h, dpr);
 }
@@ -135,7 +136,7 @@ function tourScreen() {
     </section>`;
   }).join('');
   show(`<div class="tour">
-    <div class="tour__head"><button class="btn btn--icon" id="back" aria-label="Back">&lt;</button><h1>World tour</h1></div>
+    <div class="tour__head"><button class="btn btn--icon" id="back" aria-label="Back"><svg viewBox="0 0 20 20"><path d="M13 3l-7 7 7 7"/></svg></button><h1>World tour</h1></div>
     <div class="cities">${cities}</div>
   </div>`);
   screen.querySelectorAll<HTMLElement>('.city__icon').forEach((el) => el.dataset.kinds!.split(',').forEach((k, i) => el.appendChild(View.icon(k as Kind, 40, i + 3))));
@@ -171,13 +172,14 @@ function cardScreen(i: number) {
 function pauseScreen() {
   if (mode !== 'play' || s.phase !== 'play') return;
   mode = 'pause';
+  dock.hidden = true;
   show(`<div class="card">
     <small>Paused</small>
     <h1>${level.name}</h1>
     <div class="row"><button class="btn" id="resume">Resume</button><button class="btn btn--plain" id="restart">Restart</button><button class="btn btn--plain" id="levels">Levels</button></div>
     <div class="row"><button class="btn btn--small" id="music">Music: ${audio.music ? 'on' : 'off'}</button><button class="btn btn--small" id="sound">Sound: ${audio.sound ? 'on' : 'off'}</button></div>
   </div>`);
-  on('#resume', () => { mode = 'play'; show(''); });
+  on('#resume', () => { mode = 'play'; show(''); dock.hidden = false; });
   on('#restart', () => cardScreen(LEVELS.indexOf(level)));
   on('#levels', tourScreen);
   on('#music', () => { audio.music = save.music = !audio.music; audio.apply(); store(save); mode = 'play'; pauseScreen(); });
@@ -201,7 +203,8 @@ function resultScreen() {
       <div class="bar bar--me"><span>Me</span><i style="--w:${pct(s.served)}%"></i><b data-count="${s.served}">0</b></div>
       <div class="bar bar--them"><span>Them</span><i style="--w:${pct(s.stolen)}%"></i><b data-count="${s.stolen}">0</b></div>
     </div>
-    <p class="fine">Theirs: ${s.taken} picked up, ${s.walked} walked off waiting, ${s.cutLost} from cut trails.${won && stars < 3 ? ` Three stars if they get ${level.stars[0]} or fewer.` : ''}${!newBest && best ? ` Best: ${'★'.repeat(best)}` : ''}</p>
+    <p class="fine">Theirs: ${s.taken} picked up, ${s.walked} walked off waiting, ${s.cutLost} from cut trails.${won && stars < 3 ? ` Three stars if they get ${level.stars[0]} or fewer.` : ''}</p>
+    ${!newBest && best && best !== stars ? `<p class="best">Best ${[1, 2, 3].map((k) => `<i class="${k <= best ? '' : 'off'}">★</i>`).join('')}</p>` : ''}
     <div class="row">
       ${next >= 0 ? '<button class="btn btn--big" id="next">Next</button>' : ''}
       <button class="btn ${next >= 0 ? 'btn--plain' : ''}" id="retry">Retry</button>
@@ -365,7 +368,7 @@ function refreshDock() {
   undoBtn.hidden = !sel || !flags.length;
   statusEl.classList.toggle('is-slow', sel);
   const narrow = innerWidth < 620;
-  statusEl.textContent = !sel ? (ui.hint?.pulse ? 'Tap the glowing cab.' : 'Tap a Cybercab.')
+  statusEl.textContent = !sel ? (ui.hint?.pulse ? 'Tap the circled Cybercab.' : 'Tap a Cybercab.')
     : !flags.length && s.cabs.find((c) => c.id === ui.selected)?.roadster && (s.cabs.find((c) => c.id === ui.selected)?.hops ?? 0) > 0
       ? (narrow ? 'Street, or a roof to hop.' : 'Roadster. Tap the street, or a roof to hop over it.')
     : !flags.length ? (narrow ? 'Slow mo. Tap the street.' : 'Slow motion. Tap the street to drop a flag.')
@@ -379,8 +382,11 @@ function refreshHud() {
   if (s.stolen !== lastThem) { them.textContent = String(s.stolen); them.classList.remove('bump'); void them.offsetWidth; them.classList.add('bump'); lastThem = s.stolen; }
   me.textContent = String(s.served); them.textContent = String(s.stolen);
   const n = s.cabs.length, left = Math.max(0, Math.ceil(s.level.timeLimit - s.tick * DT));
-  $('cabs').textContent = `${n} cab${n === 1 ? '' : 's'}`;
-  void left;
+  $('cabs').textContent = `${n} Cybercab${n === 1 ? '' : 's'}`;
+  // the meter only shows when it matters: the last minute, red in the last 20 s
+  const time = $('time');
+  time.hidden = left > 60;
+  if (left <= 60) { time.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; time.classList.toggle('is-low', left <= 20); }
 }
 
 // ---------- what happened this tick ----------
@@ -395,7 +401,7 @@ function events() {
         if (!attract) ui.hint = null;
         view.captured(s, e.cells, e.x, e.y);
         if (!attract) audio.capture(e.cells.length, e.riders.length);
-        if (e.riders.length) view.float(e.x, e.y, `+${e.riders.length}`, '#1d8f78', true);
+        if (e.riders.length) view.float(e.x, e.y, `+${e.riders.length}`, '#a8740c', true); // gold means mine
         const quiet = s.events.some((k) => k.type === 'roadster');
         e.riders.forEach((cell, k) => {
           const x = (cell % s.w) + 0.5, y = Math.floor(cell / s.w) + 0.5;
@@ -407,7 +413,7 @@ function events() {
         view.shake();
         const r = s.rivals.find((k) => k.id === e.rival);
         if (r) { const p = rivalPos(r); view.bubble(p.x, p.y, cutLine(e.kind), r.id); }
-        view.float(e.x, e.y, '+1 for them', '#4a5a80', true);
+        setTimeout(() => view.float(e.x, e.y + 1.4, '+1 for them', '#4a5a80', true), 600); // below and after the rival's line, not on top of it
         if (!attract) { audio.cut(); audio.honk(e.kind); }
         break;
       }
@@ -448,12 +454,12 @@ function events() {
         if (!attract) audio.polite();
         break;
       case 'rivalLand':
-        view.float(e.x, e.y, 'Claimed.', '#4a5a80', true);
+        view.float(e.x, e.y, 'Claimed', '#4a5a80', true);
         if (!attract) audio.claim();
         break;
       case 'stolen':
         if (e.kind) { view.bubble(e.x, e.y, stolenLine(e.kind), e.rival); if (!attract) audio.stolen(); }
-        else { view.bubble(e.x, e.y, walkedLine()); setTimeout(() => view.float(e.x, e.y + 1.2, '+1 for them', '#4a5a80'), 300); if (!attract) audio.stolen(); }
+        else { view.float(e.x, e.y, walkedLine(), '#4a5a80'); setTimeout(() => view.float(e.x, e.y + 1.2, '+1 for them', '#4a5a80'), 300); if (!attract) audio.stolen(); }
         break;
       case 'won':
       case 'lost':
@@ -531,7 +537,7 @@ addEventListener('keydown', (ev) => {
     if (k === 'Backspace' || k === 'z') { undo(); ev.preventDefault(); return; }
     if (k === 'Escape' || k === 'p') { pauseScreen(); return; }
   } else if (k === 'Escape') {
-    if (mode === 'pause') { mode = 'play'; show(''); }
+    if (mode === 'pause') { mode = 'play'; show(''); dock.hidden = false; }
     else if (mode === 'tour' || mode === 'credits') titleScreen();
     else if (mode === 'card' || mode === 'result') tourScreen();
   }

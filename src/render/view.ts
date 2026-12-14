@@ -141,14 +141,16 @@ export class View {
     this.landEdge(s, s.rivalLand, '#4a5a80', seedF + 5);
     this.landEdge(s, s.owned, INK, seedF);
     // cells that just flipped flash white as the wave passes
+    // grouped into a few brightness steps, each filled as one path, so neighbouring cells never show seams
+    const flash: Path2D[] = [];
     for (const [i, t] of this.appear) {
       const age = now - t;
       if (age > 0.35) { this.appear.delete(i); continue; }
       if (age < 0) continue;
-      ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - age / 0.35)})`;
-      const x = (i % s.w) * cs, y = Math.floor(i / s.w) * cs, k = 1 - age / 0.35;
-      ctx.fillRect(x - k * 2, y - k * 2, cs + k * 4, cs + k * 4);
+      const k = Math.min(4, Math.floor((age / 0.35) * 5));
+      (flash[k] ??= new Path2D()).rect((i % s.w) * cs, Math.floor(i / s.w) * cs, cs, cs);
     }
+    flash.forEach((p, k) => { if (p) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - (k + 0.5) / 5)})`; ctx.fill(p); } });
 
     // open trails: a cream ribbon with a pencil edge and a dashed centre
     for (const c of s.cabs) {
@@ -407,7 +409,7 @@ export class View {
       ctx.lineWidth = Math.max(3, rs * 0.16);
       ctx.strokeStyle = 'rgba(43,42,53,.25)';
       ctx.beginPath(); ctx.ellipse(p.x, p.y + rs * 0.22, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = imp < 0.5 ? '#2f9e8f' : imp < 0.8 ? '#f0a531' : '#e2453a';
+      ctx.strokeStyle = imp < 0.5 ? '#3d7fc4' : imp < 0.8 ? '#f0a531' : '#e2453a';
       ctx.setLineDash(imp >= 0.5 && imp < 0.8 ? [rs * 0.12, rs * 0.09] : []);
       ctx.beginPath(); ctx.ellipse(p.x, p.y + rs * 0.22, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - imp)); ctx.stroke(); ctx.setLineDash([]);
       rider(ctx, r.id, p.x + shake, p.y - hop, rs, wave, r.id * 13 + seedF);

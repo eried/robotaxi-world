@@ -14,14 +14,14 @@
 <canvas id="game" aria-label="City map"></canvas>
 
 <header class="hud" id="hud" hidden>
-  <button class="btn btn--icon" id="pause" type="button" aria-label="Pause">II</button>
+  <button class="btn btn--icon" id="pause" type="button" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M6 3v14M14 3v14"/></svg></button>
   <div class="hud__name" id="name">New York 1</div>
   <div class="race" id="race" aria-label="Race to serve riders">
     <span class="race__me"><span class="race__icon" id="meIcon"></span><b id="me">0</b></span>
     <span class="race__goal">first to<br><b id="goal">12</b></span>
     <span class="race__them"><b id="them">0</b><span class="race__icon" id="themIcon"></span></span>
   </div>
-  <div class="hud__cabs"><span id="cabs">2 cabs</span></div>
+  <div class="hud__cabs"><span class="hud__time" id="time" hidden></span><span id="cabs">2 Cybercabs</span></div>
 </header>
 
 <footer class="dock" id="dock" hidden>
