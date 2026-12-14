@@ -4,6 +4,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: '*.e2e.ts',
   timeout: 240_000,
+  // the play test races in real time; on CI two parallel browsers fight for the CPU and slow the taps, so run one at a time there
+  workers: process.env.CI ? 1 : undefined,
   use: { baseURL: 'http://localhost:5288/', hasTouch: true },
   webServer: { command: 'npx vite build && npx vite preview --port 5288 --strictPort --bypass-lock', url: 'http://localhost:5288/', reuseExistingServer: false, timeout: 60_000 },
   projects: [
