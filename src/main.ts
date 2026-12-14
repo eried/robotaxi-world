@@ -44,6 +44,7 @@ let idle = 0;
 let acc = 0;
 let endTimer = -1;
 let lastMe = 0, lastThem = 0;
+let statusHold = 0;
 let timeScale = 1; // only the browser test changes this, to play a level faster
 
 // ---------- layout ----------
@@ -54,8 +55,10 @@ function resize() {
   canvas.height = Math.round(innerHeight * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const playing = !attract;
-  const top = playing ? (innerWidth < 620 ? 58 : 70) : 0;
-  const bottom = playing ? (innerWidth < 620 ? 62 : 72) : 0;
+  const compact = innerWidth < 620 || innerHeight < 500;
+  const top = playing ? (compact ? 54 : 74) : 0;
+  const bottom = playing ? (compact ? 58 : 76) : 0;
+  document.body.classList.toggle('compact', compact);
   view.layout(innerWidth, innerHeight, top, bottom, s.w, s.h, dpr);
 }
 addEventListener('resize', resize);
@@ -65,6 +68,7 @@ addEventListener('resize', resize);
 function show(html: string, dim = true) {
   screen.innerHTML = html;
   screen.classList.toggle('is-dim', dim && html !== '');
+  if (!keyed) return;
   const first = screen.querySelector<HTMLElement>('[autofocus]') ?? screen.querySelector<HTMLElement>('button:not([disabled])');
   first?.focus({ preventScroll: true });
 }
@@ -127,13 +131,12 @@ function cardScreen(i: number) {
   const kinds = [...new Set(level.rivals.map((r) => r.kind))];
   const first = i === 0;
   show(`<div class="card">
-    <small>${CITY_NAME[level.city]}, level ${(i % 4) + 1}</small>
+    <small>Stop ${(i % 4) + 1} of 4</small>
     <h1>${level.name}</h1>
     <p class="gag">${level.gag}</p>
     <div class="rules">${kinds.map((k) => `<div class="rule"><span data-icon="${k}"></span><div><b>${NAMES[k]}.</b> ${RULES[k]}</div></div>`).join('')}</div>
-    <p>${first
-      ? 'Tap a Cybercab, then tap the street to drop flags. Get back to the gold and the loop is mine, riders included. Old cabs that touch my trail cut it.'
-      : `Serve ${level.target} riders before the old cabs take ${level.target}.`}</p>
+    ${first ? '<p>Tap a Cybercab, then tap the street to drop flags. Get back to the gold and the loop is mine, riders included. Old cabs that touch my trail cut it.</p>' : ''}
+    <p><b>First to ${level.target} riders wins.</b> Riders who wait too long walk off, and that counts for the old cabs. So does every cut.</p>
     <div class="row"><button class="btn" id="drive" autofocus>Drive</button><button class="btn btn--plain" id="levels">Levels</button></div>
   </div>`);
   screen.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => el.appendChild(View.icon(el.dataset.icon as Kind, 44, 5)));
@@ -167,7 +170,8 @@ function resultScreen() {
     <small>${won ? 'Cleared' : 'Not this time'}</small>
     <h1>${won ? pick(RESULT.won) : RESULT.lost[s.why ?? 'race']}</h1>
     ${won ? `<div class="stars">${[1, 2, 3].map((k) => `<span class="${k <= stars ? 'on' : ''}" style="animation-delay:${0.2 + k * 0.25}s">★</span>`).join('')}</div>` : ''}
-    <p>I served ${s.served}. The old cabs took ${s.stolen}. ${won && stars < 3 ? `Three stars if they take ${Math.floor(level.target / 3)} or fewer.` : ''}</p>
+    <p>I served ${s.served}. The old cabs got ${s.stolen}: ${s.taken} picked up, ${s.walked} walked off waiting, ${s.cutLost} from cut trails.</p>
+    <p>${won && stars < 3 ? `Three stars if they get ${level.stars[0]} or fewer.` : ''}</p>
     <div class="row">
       ${next >= 0 ? '<button class="btn" id="next" autofocus>Next</button>' : ''}
       <button class="btn ${next >= 0 ? 'btn--plain' : ''}" id="retry" ${next >= 0 ? '' : 'autofocus'}>Retry</button>
@@ -217,7 +221,7 @@ function begin(l: Level) {
   $('name').textContent = l.name;
   $('goal').textContent = String(l.target);
   $('meIcon').replaceChildren(View.icon('cab', 28));
-  $('themIcon').replaceChildren(View.icon(l.rivals[0].kind, 28, 2));
+  $('themIcon').replaceChildren(...[...new Set(l.rivals.map((r) => r.kind))].slice(0, 2).map((k, n) => View.icon(k, 28, 2 + n)));
   audio.playSong(l.city);
   resize();
   refreshHud();
@@ -270,13 +274,22 @@ function nextCab() {
 /** A tap or click on the map, in board cells. */
 function tapBoard(p: Pt) {
   if (mode !== 'play' || s.phase !== 'play') return;
-  let near = -1, best = 1.1;
-  for (const c of s.cabs) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < best) { best = d; near = c.id; } }
   if (p.x < 0 || p.y < 0 || p.x > s.w || p.y > s.h) { finish(); return; }
-  if (near >= 0 && (ui.selected < 0 || near === ui.selected || !flags.length)) return select(near);
-  if (ui.selected >= 0) return addFlag(p);
-  if (near >= 0) return select(near);
+  // generous reach (at least 26 px) for the cab I mean; a tight one for switching, so flags near other cabs still land
+  const reach = Math.max(1.1, 26 / view.cs);
+  const dist = (id: number) => { const c = s.cabs.find((k) => k.id === id); return c ? Math.hypot(c.x - p.x, c.y - p.y) : 99; };
+  let near = -1, best = 99;
+  for (const c of s.cabs) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < best) { best = d; near = c.id; } }
+  if (ui.selected >= 0) {
+    // tapping the selected cab again means done; keep that target tight so a flag right next to it still lands
+    if (dist(ui.selected) < Math.max(0.5, 10 / view.cs)) return select(ui.selected);
+    // before the first flag a tap on another cab switches to it; after that every tap is a flag
+    if (!flags.length && near >= 0 && near !== ui.selected && best < reach) return select(near);
+    return addFlag(p);
+  }
+  if (near >= 0 && best < reach) return select(near);
   statusEl.textContent = 'Tap a Cybercab first.';
+  statusHold = 1.5;
 }
 
 function refreshDock() {
@@ -284,10 +297,11 @@ function refreshDock() {
   goBtn.hidden = !sel || !flags.length;
   undoBtn.hidden = !sel || !flags.length;
   statusEl.classList.toggle('is-slow', sel);
+  const narrow = innerWidth < 620;
   statusEl.textContent = !sel ? 'Tap a Cybercab.'
-    : !flags.length ? 'Slow motion. Tap the street to drop a flag.'
+    : !flags.length ? (narrow ? 'Slow mo. Tap the street.' : 'Slow motion. Tap the street to drop a flag.')
     : flags.length >= MAX_FLAGS ? 'That is enough flags.'
-    : `Flag ${flags.length}. Another, or Go.`;
+    : narrow ? `Flag ${flags.length}.` : `Flag ${flags.length}. Another, or Go.`;
 }
 
 function refreshHud() {
@@ -296,7 +310,10 @@ function refreshHud() {
   if (s.stolen !== lastThem) { them.textContent = String(s.stolen); them.classList.remove('bump'); void them.offsetWidth; them.classList.add('bump'); lastThem = s.stolen; }
   me.textContent = String(s.served); them.textContent = String(s.stolen);
   const n = s.cabs.length, left = Math.max(0, Math.ceil(s.level.timeLimit - s.tick * DT));
-  $('cabs').textContent = `${n} cab${n === 1 ? '' : 's'}  ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  $('cabs').textContent = `${n} cab${n === 1 ? '' : 's'}`;
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  const t = $('time');
+  if (t.textContent !== clock) { t.textContent = clock; t.classList.toggle('is-low', left <= 30); }
 }
 
 // ---------- what happened this tick ----------
@@ -318,7 +335,7 @@ function events() {
         view.shake();
         const r = s.rivals.find((k) => k.id === e.rival);
         if (r) { const p = rivalPos(r); view.bubble(p.x, p.y, cutLine(e.kind), r.id); }
-        view.float(e.x, e.y, '-1', '#e2453a', true);
+        view.float(e.x, e.y, '+1 for them', '#4a5a80', true);
         if (!attract) { audio.cut(); audio.honk(e.kind); }
         break;
       }
@@ -329,7 +346,7 @@ function events() {
         break;
       case 'pop':
         view.pop(e.cab);
-        view.float(e.x, e.y, 'New cab', '#1d8f78');
+        setTimeout(() => view.float(e.x, e.y, 'New cab', '#1d8f78'), 400);
         if (!attract) audio.pop();
         break;
       case 'flag':
@@ -345,7 +362,7 @@ function events() {
         break;
       case 'stolen':
         if (e.kind) { view.bubble(e.x, e.y, stolenLine(e.kind), e.rival); if (!attract) audio.stolen(); }
-        else { view.bubble(e.x, e.y, walkedLine()); if (!attract) audio.stolen(); }
+        else { view.bubble(e.x, e.y, walkedLine()); view.float(e.x, e.y, '+1 for them', '#4a5a80'); if (!attract) audio.stolen(); }
         break;
       case 'won':
       case 'lost':
@@ -360,23 +377,23 @@ function events() {
 
 // ---------- riders calling on the beat ----------
 
-/** Each 16th note: maybe one rider shouts. Calm riders once a bar, worried ones every half bar, desperate ones every beat. */
+/** On each beat at most one rider shouts. Calm riders every two bars, worried ones every bar, desperate ones every other beat.
+ *  Voices land on tones of the chord that is playing, so the street sings along instead of yelling over it. */
 function onStep(stepNo: number, time: number) {
-  if (stepNo % 2 || (mode !== 'play' && !attract) || s.phase !== 'play') return;
+  if (stepNo % 4 || (mode !== 'play' && !attract) || s.phase !== 'play') return;
   let who = -1, worst = -1;
   for (const r of s.riders) {
     const imp = impatience(s, r);
-    const every = imp >= 0.8 ? 4 : imp >= 0.5 ? 8 : 16;
-    const phase = ((r.id * 6) % 16) & ~1;
+    const every = imp >= 0.8 ? 8 : imp >= 0.5 ? 16 : 32;
+    const phase = (r.id * 12) % every;
     if ((stepNo - phase) % every !== 0) continue;
     if (imp > worst) { worst = imp; who = r.id; }
   }
   if (who < 0) return;
   const r = s.riders.find((k) => k.id === who)!;
-  const [word, text] = CALL_WORDS[(r.id + Math.floor(stepNo / 16)) % CALL_WORDS.length];
-  const pitch = 170 + ((r.id * 53) % 160);
+  const [word, text] = CALL_WORDS[(r.id + Math.floor(stepNo / 32)) % CALL_WORDS.length];
   const delay = Math.max(0, time - audio.now);
-  if (!attract) audio.say(word as Word, pitch * (1 + worst * 0.15), time);
+  if (!attract) audio.say(word as Word, audio.voiceTone(r.id + (worst >= 0.8 ? 1 : 0), stepNo), time, 0.45 + worst * 0.6);
   ui.calls.set(r.id, { t: view.time + delay, word: worst >= 0.8 ? text.replace('!', '!!') : text });
 }
 audio.onStep = onStep;
@@ -384,10 +401,16 @@ let fakeStep = 0, fakeClock = 0; // keeps riders waving before sound is unlocked
 
 // ---------- input ----------
 
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pauseScreen(); audio.sleep(true); } else audio.sleep(false);
+});
+let keyed = false; // focus rings only after a key or pad press, never on touch
+
 canvas.addEventListener('pointerdown', (ev) => {
   audio.unlock();
   if (attract) return;
   ui.cursor = null;
+  keyed = false;
   tapBoard(view.toBoard(ev.clientX, ev.clientY));
 });
 goBtn.addEventListener('click', () => { audio.unlock(); finish(); });
@@ -404,6 +427,7 @@ function cursorMove(dx: number, dy: number) {
 
 addEventListener('keydown', (ev) => {
   audio.unlock();
+  if (!keyed && ev.isTrusted) { keyed = true; if (mode !== 'play') (screen.querySelector<HTMLElement>('[autofocus]') ?? screen.querySelector<HTMLElement>('button:not([disabled])'))?.focus(); }
   const k = ev.key;
   if (mode === 'play') {
     const move: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
@@ -426,6 +450,7 @@ let padMove = 0;
 function pollPad(dt: number) {
   const pad = navigator.getGamepads?.().find((p) => p);
   if (!pad) return;
+  if (!keyed && pad.buttons.some((b) => b.pressed)) { keyed = true; screen.querySelector<HTMLElement>('button:not([disabled])')?.focus(); }
   const down = (i: number) => !!pad.buttons[i]?.pressed;
   const pressed = (i: number) => { const d = down(i), was = padWas[i]; padWas[i] = d; return d && !was; };
   if (mode === 'play') {
@@ -475,6 +500,9 @@ function frame(now: number) {
   }
   if (endTimer > 0) { endTimer -= real; if (endTimer <= 0) { hud.hidden = true; dock.hidden = true; resultScreen(); } }
   if (!attract) refreshHud();
+  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.6 : 1);
+  goBtn.style.setProperty('--t', String(Math.min(1, idle / IDLE_GO)));
+  if (statusHold > 0 && (statusHold -= real) <= 0) refreshDock();
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   view.draw(s, ui, mode === 'pause' ? 0 : real * (ui.slow ? 0.5 : 1));
   requestAnimationFrame(frame);

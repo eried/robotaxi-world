@@ -44,6 +44,8 @@ test('serve riders and clear New York 1 with taps', async ({ page }) => {
     if (mode !== 'play') break;
     const plan = await nextPlan(page);
     if (plan) {
+      // a cab left selected with no flags would take my first tap as "done"; Space clears it like a player would
+      if (await page.evaluate(() => (window as any).__game.ui.selected >= 0)) await page.keyboard.press(' ');
       for (const p of plan) await page.touchscreen.tap(p.x, p.y);
       await page.locator('#go').tap({ timeout: 2000 }).catch(() => {});
       routes++;

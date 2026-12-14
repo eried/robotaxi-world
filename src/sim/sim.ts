@@ -44,6 +44,8 @@ export interface State {
   owned: Uint8Array; rivalLand: Uint8Array; trail: Int16Array;
   cabs: Cab[]; rivals: Rival[]; riders: Rider[];
   served: number; stolen: number; sincePop: number; nextId: number;
+  /** how the old cabs got their riders: taken off the street, walked off waiting, or handed over by a cut */
+  taken: number; walked: number; cutLost: number;
   phase: 'play' | 'won' | 'lost'; why?: LoseWhy; events: Ev[];
 }
 
@@ -63,7 +65,7 @@ export function newGame(level: Level, seed = level.seed): State {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) owned[y * w + x] = 1;
   const s: State = {
     level, map, w, h, tick: 0, rng: seed >>> 0 || 1, owned, rivalLand: new Uint8Array(n), trail: new Int16Array(n).fill(-1),
-    cabs: [], rivals: [], riders: [], served: 0, stolen: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
+    cabs: [], rivals: [], riders: [], served: 0, stolen: 0, taken: 0, walked: 0, cutLost: 0, sincePop: 0, nextId: 1, phase: 'play', events: [],
   };
   for (const [x, y] of level.cabs) addCab(s, x + 0.5, y + 0.5);
   for (const d of level.rivals) {
@@ -159,6 +161,7 @@ function walkOff(s: State) {
   s.riders = s.riders.filter((r) => s.tick - r.born < limit);
   for (const r of gone) {
     s.stolen++;
+    s.walked++;
     s.events.push({ type: 'stolen', rival: -1, kind: null, rider: r.id, x: (r.cell % s.w) + 0.5, y: Math.floor(r.cell / s.w) + 0.5 });
   }
   if (s.stolen >= s.level.target) end(s, 'lost', 'race');
@@ -266,7 +269,10 @@ function capture(s: State, c: Cab) {
   while (s.sincePop >= B.cab.popEvery) {
     s.sincePop -= B.cab.popEvery;
     if (s.cabs.length < B.cab.max) {
-      const k = addCab(s, c.x, c.y);
+      // the new cab parks on a free street in my land, next to the one that earned it
+      const taken = new Set(s.cabs.map((k) => k.cell));
+      const spot = nearest(s.w, s.h, c.cell, (i) => i !== c.cell && !taken.has(i) && !!s.owned[i] && !s.map.blocked[i]);
+      const k = spot >= 0 ? addCab(s, (spot % s.w) + 0.5, Math.floor(spot / s.w) + 0.5) : addCab(s, c.x, c.y);
       s.events.push({ type: 'pop', cab: k.id, x: k.x, y: k.y });
     }
   }
@@ -401,6 +407,7 @@ function cut(s: State, c: Cab, r: Rival) {
   s.events.push({ type: 'cut', cab: c.id, rival: r.id, kind: r.kind, x: p.x, y: p.y });
   // the cab that cut me tells everyone about it: one rider switches to them
   s.stolen += B.cab.cutCost;
+  s.cutLost += B.cab.cutCost;
   if (s.stolen >= s.level.target) end(s, 'lost', 'race');
   if (c.battery <= 0) return tow(s, c);
   c.limp = true;
@@ -419,6 +426,7 @@ function hits(s: State) {
       const q = s.riders[k];
       s.riders.splice(k, 1);
       s.stolen++;
+      s.taken++;
       took = true;
       s.events.push({ type: 'stolen', rival: r.id, kind: r.kind, rider: q.id, x: p.x, y: p.y });
       if (s.stolen >= s.level.target) end(s, 'lost', 'race');

@@ -51,8 +51,31 @@ export class Audio {
 
   apply() {
     if (!this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(this.music ? 0.34 : 0, this.ctx.currentTime, 0.05);
+    this.musicBus.gain.setTargetAtTime(this.music ? 0.34 * this.ducked : 0, this.ctx.currentTime, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.sound ? 0.9 : 0, this.ctx.currentTime, 0.05);
+  }
+
+  private ducked = 1;
+  /** Quieter music while paused (0.3) or while planning in slow motion (0.6). */
+  duck(level: number) {
+    if (!this.ctx || level === this.ducked) return;
+    this.ducked = level;
+    this.musicBus.gain.setTargetAtTime(this.music ? 0.34 * level : 0, this.ctx.currentTime, 0.12);
+  }
+
+  /** Stops the clock while the tab is hidden, so nothing shouts over a frozen game. */
+  sleep(on: boolean) {
+    if (!this.ctx) return;
+    if (on) void this.ctx.suspend(); else void this.ctx.resume();
+  }
+
+  /** A frequency for a rider's voice: a tone of the chord playing at that moment, in a speaking range. */
+  voiceTone(k: number, step: number): number {
+    const song = this.song;
+    if (!song) return 200;
+    const chord = song.chords[Math.floor(step / 16) % song.chords.length];
+    const n = song.root - 12 + chord[0] + [0, chord[1], chord[2], 12][k % 4];
+    return midi(n < 50 ? n + 12 : n);
   }
 
   get now() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -94,7 +117,7 @@ export class Audio {
 
   // ---------- the riders' voices: a sawtooth through three formant filters ----------
 
-  say(word: Word, pitch = 240, at?: number) {
+  say(word: Word, pitch = 240, at?: number, vol = 1) {
     if (!this.ctx || !this.sound) return;
     const c = this.ctx, t0 = at ?? c.currentTime + 0.01;
     const src = c.createOscillator(), vib = c.createOscillator(), vibG = c.createGain(), amp = c.createGain(), out = c.createGain();
@@ -109,7 +132,7 @@ export class Audio {
       return f;
     });
     amp.connect(out).connect(this.sfxBus);
-    out.gain.value = 1.4;
+    out.gain.value = 1.4 * vol;
     amp.gain.setValueAtTime(0.0001, t0);
     let t = t0;
     const vowel = (v: Vowel, dur: number, p0: number, p1: number, to?: Vowel) => {
@@ -196,6 +219,8 @@ export class Audio {
     const c = this.ctx, song = this.song;
     if (!c || !song) return;
     const sd = 60 / song.bpm / 4;
+    // after a stall, skip what was missed instead of playing it all at once
+    if (this.nextTime < c.currentTime - 0.05) this.nextTime = c.currentTime + 0.02;
     while (this.nextTime < c.currentTime + 0.12) {
       const swing = this.step % 2 ? sd * song.swing : 0;
       const t = this.nextTime + swing;

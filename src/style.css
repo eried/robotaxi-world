@@ -25,7 +25,8 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .btn:focus-visible { outline: 3px dashed var(--teal); outline-offset: 5px; }
 .btn--plain { background: var(--paper); }
 .btn--small { font-size: 15px; padding: 8px 14px; min-height: 44px; background: var(--paper); }
-.btn--go { background: var(--teal); color: #fff; font-size: 20px; padding: 8px 26px; }
+.btn--go { background: var(--teal); color: #fff; font-size: 20px; padding: 8px 26px; overflow: hidden; }
+.btn--go::after { content: ""; position: absolute; left: 0; bottom: 0; height: 6px; width: calc(var(--t, 0) * 100%); background: var(--ink); opacity: .5; }
 .btn--icon { width: 48px; height: 48px; padding: 0; font: 900 18px var(--body); letter-spacing: -2px; background: var(--paper); }
 .btn[disabled] { opacity: .45; cursor: default; }
 
@@ -33,19 +34,22 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .hud { position: fixed; left: 8px; right: 8px; top: 8px; display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: var(--paper); box-shadow: 3px 4px 0 rgba(43,42,53,.6); z-index: 2; }
 .hud::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough); pointer-events: none; }
 .hud__name { font: 800 19px var(--hand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
-.race { display: flex; align-items: center; gap: 10px; margin: 0 auto; font: 800 22px var(--hand); white-space: nowrap; }
+.race { display: flex; align-items: center; gap: 10px; margin: 0 auto; font: 800 30px var(--hand); white-space: nowrap; }
 .race b { font-variant-numeric: tabular-nums; display: inline-block; min-width: 1.2em; text-align: center; }
 .race__me, .race__them { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
 .race__me { background: rgba(242,189,86,.55); }
 .race__them { background: rgba(110,128,170,.25); }
-.race__goal { font-size: 14px; font-family: var(--body); font-weight: 700; color: #6d6878; }
+.race__goal { font: 700 12px/1 var(--body); color: #6d6878; text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+.race__goal b { font: 800 22px var(--hand); color: var(--ink); }
 .race__icon canvas { display: block; }
 .race b.bump { animation: bump .35s; }
 @keyframes bump { 40% { transform: scale(1.5); } }
-.hud__cabs { font: 700 16px var(--hand); white-space: nowrap; }
+.hud__cabs { display: flex; align-items: center; gap: 14px; font: 700 18px var(--hand); white-space: nowrap; }
+.hud__time { font: 800 24px var(--hand); font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+.hud__time.is-low { color: var(--red); }
 
 .dock { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; z-index: 2; max-width: calc(100% - 16px); }
-.dock__status { position: relative; background: var(--paper); padding: 10px 16px; font: 700 17px var(--hand); white-space: nowrap; box-shadow: 3px 4px 0 rgba(43,42,53,.6); overflow: hidden; text-overflow: ellipsis; }
+.dock__status { min-width: 0; position: relative; background: var(--paper); padding: 10px 16px; font: 700 17px var(--hand); white-space: nowrap; box-shadow: 3px 4px 0 rgba(43,42,53,.6); overflow: hidden; text-overflow: ellipsis; }
 .dock__status::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough2); pointer-events: none; }
 .dock__status.is-slow { background: #fff1c2; }
 
@@ -78,7 +82,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .title::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough); pointer-events: none; }
 .title::after { content: ""; position: absolute; top: -12px; left: 30px; width: 120px; height: 26px; transform: rotate(-4deg); background: rgba(242,189,86,.75); }
 .title h1 { font: 800 clamp(48px, 12vw, 96px)/.95 var(--hand); margin: 0; color: var(--ink); transform: rotate(-2deg); }
-.title__cars { position: absolute; right: 22px; top: 26px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.title__cars { position: absolute; right: -40px; top: -34px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
 @media (max-width: 620px) { .title__cars { display: none; } }
 .title .tag { font: 700 22px var(--hand); margin: 0; }
 .title .row { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -111,12 +115,17 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 
 .loading { position: fixed; inset: 0; display: grid; place-items: center; font: 700 22px var(--hand); background: #e9dfc7; z-index: 9; }
 
+body.compact .hud { top: 4px; padding: 2px 6px; }
+body.compact .race { font-size: 22px; }
+body.compact .dock { bottom: 4px; }
+body.compact .hud__time { font-size: 18px; }
 @media (max-width: 620px) {
   .hud { gap: 6px; padding: 4px 6px; top: 6px; left: 6px; right: 6px; }
   .hud__name { display: none; }
   .race { font-size: 20px; gap: 4px; }
   .race__goal { font-size: 12px; }
-  .hud__cabs { font-size: 14px; }
+  .hud__cabs { font-size: 14px; gap: 6px; flex-direction: column; align-items: flex-end; gap: 0; }
+  .race__them .race__icon canvas + canvas { display: none; }
   .dock { bottom: 8px; gap: 6px; }
   .dock__status { font-size: 15px; padding: 8px 10px; }
   .card { padding: 20px 18px; }
@@ -128,3 +137,4 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
   .title h1 { font-size: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { .card, .stars .on, .race b.bump { animation: none; } }
+.race__icon { display: flex; }

@@ -4,7 +4,7 @@ import B from '../balance.json';
 import { impatience, rivalPos, type Cab, type Kind, type State } from '../sim/sim';
 import { car, rider } from './art';
 import { paintCity } from './board';
-import { blob, circle, crayon, HAND, INK, jit, line, rect } from './sketch';
+import { blob, box, circle, crayon, hatch, HAND, INK, jit, line, rect } from './sketch';
 
 type Pt = { x: number; y: number };
 interface Floater { x: number; y: number; text: string; life: number; color: string; big?: boolean }
@@ -191,7 +191,12 @@ export class View {
       this.carAt(r.kind, p.x * cs, p.y * cs, a, 1 + bob, r.id * 31 + seedF);
     }
 
-    if (ui.slow) { ctx.fillStyle = 'rgba(43,42,53,.16)'; ctx.fillRect(0, 0, W, H); }
+    if (ui.slow) {
+      ctx.fillStyle = 'rgba(43,42,53,.12)'; ctx.fillRect(0, 0, W, H);
+      const b = cs * 0.9;
+      for (const [x, y, w, h] of [[0, 0, W, b], [0, H - b, W, b], [0, b, b, H - 2 * b], [W - b, b, b, H - 2 * b]])
+        hatch(ctx, x, y, w, h, Math.max(5, cs * 0.22), 71 + seedF, 'rgba(43,42,53,.45)', Math.max(1.5, cs * 0.06));
+    }
 
     // my cabs
     for (const c of s.cabs) this.cab(c, ui.selected === c.id, seedF, now, dt);
@@ -283,20 +288,29 @@ export class View {
       const call = ui.calls.get(r.id);
       const age = call ? now - call.t : 9;
       const wave = age >= 0 && age < 0.7 ? Math.sin((age / 0.7) * Math.PI) : 0;
-      const hop = wave * cs * 0.12;
-      // patience ring under their feet, emptying from green to red
+      const rs = Math.max(cs * 0.95, 17); // riders stay findable on a phone
+      const hop = wave * rs * 0.12;
+      // patience ring under their feet, emptying from green to red; the last fifth shakes and shows a red "!"
       const imp = impatience(s, r);
-      ctx.lineWidth = Math.max(2.5, cs * 0.12);
+      const shake = imp >= 0.8 ? Math.sin(now * 40 + r.id) * rs * 0.06 : 0;
+      const ry = rs * 0.24, rx = rs * 0.5;
+      ctx.lineWidth = Math.max(3, rs * 0.16);
       ctx.strokeStyle = 'rgba(43,42,53,.25)';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + cs * 0.22, cs * 0.42, cs * 0.18, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + rs * 0.22, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.strokeStyle = imp < 0.5 ? '#3fae5a' : imp < 0.8 ? '#f0a531' : '#e2453a';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + cs * 0.22, cs * 0.42, cs * 0.18, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - imp)); ctx.stroke();
-      rider(ctx, r.id, p.x, p.y - hop, cs * 0.95, wave, r.id * 13 + seedF);
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + rs * 0.22, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - imp)); ctx.stroke();
+      rider(ctx, r.id, p.x + shake, p.y - hop, rs, wave, r.id * 13 + seedF);
+      if (imp >= 0.8 && !(call && age >= 0 && age < 0.75)) {
+        const fs = Math.max(16, rs * 0.7), y = p.y - rs * 1.05 - Math.abs(Math.sin(now * 6)) * rs * 0.12;
+        ctx.font = `900 ${fs}px ${HAND}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4; ctx.strokeStyle = '#fffdf6'; ctx.strokeText('!', p.x, y);
+        ctx.fillStyle = '#e2453a'; ctx.fillText('!', p.x, y);
+      }
       if (call && age >= 0 && age < 0.75) {
-        const k = Math.min(1, age / 0.08), fs = Math.max(11, cs * 0.42);
+        const k = Math.min(1, age / 0.08), fs = Math.max(12, rs * 0.42);
         ctx.font = `800 ${fs}px ${HAND}`;
         const text = call.word, tw = ctx.measureText(text).width + fs * 0.7, th = fs * 1.35;
-        const bx = p.x + cs * 0.35, by = p.y - cs * 1.25;
+        const bx = Math.min(innerWidth - tw / 2 - 4, p.x + rs * 0.35), by = Math.max(this.oy + th / 2 + 2, p.y - rs * 1.25);
         ctx.save(); ctx.translate(bx, by); ctx.scale(k, k);
         ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
         ctx.beginPath(); blob(ctx, [[-tw / 2, -th / 2], [tw / 2, -th / 2], [tw / 2, th / 2], [-tw / 2 + fs * 0.6, th / 2], [-tw / 2 + fs * 0.1, th / 2 + fs * 0.5], [-tw / 2 + fs * 0.25, th / 2], [-tw / 2, th / 2]], r.id + seedF, 1);
@@ -315,14 +329,18 @@ export class View {
       for (const p of c.path) {
         if (!p.flag) continue;
         n++;
-        const q = this.toScreen(p.x, p.y), sel = c.id === ui.selected;
-        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, cs * 0.09);
-        ctx.beginPath(); line(ctx, q.x, q.y + cs * 0.2, q.x, q.y - cs * 0.85, seedF + n, 0.5); ctx.stroke();
+        const q = this.toScreen(p.x, p.y), sel = c.id === ui.selected, f = Math.max(cs * 1.3, 22);
+        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, f * 0.08);
+        ctx.beginPath(); line(ctx, q.x, q.y + f * 0.1, q.x, q.y - f * 0.85, seedF + n, 0.5); ctx.stroke();
         ctx.fillStyle = c.limp ? '#e2453a' : sel ? '#2bb6a6' : '#9ad8cf';
-        ctx.beginPath(); blob(ctx, [[q.x, q.y - cs * 0.85], [q.x + cs * 0.62, q.y - cs * 0.66], [q.x, q.y - cs * 0.42]], seedF + n + c.id, 0.8);
+        ctx.beginPath(); blob(ctx, [[q.x, q.y - f * 0.85], [q.x + f * 0.55, q.y - f * 0.68], [q.x, q.y - f * 0.48]], seedF + n + c.id, 0.8);
         ctx.fill(); ctx.stroke();
-        ctx.fillStyle = INK; ctx.font = `800 ${Math.max(10, cs * 0.3)}px ${HAND}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(String(n), q.x + cs * 0.22, q.y - cs * 0.63);
+        // the number sits on a cream tag at the foot of the pole
+        const fs = Math.max(12, f * 0.32), tw = fs * 1.15;
+        ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); box(ctx, q.x - tw / 2, q.y - tw * 0.2, tw, tw, seedF + n, 0.5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = INK; ctx.font = `800 ${fs}px ${HAND}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(n), q.x, q.y + tw * 0.3);
       }
     }
   }
@@ -355,7 +373,8 @@ export class View {
       const fs = Math.max(13, Math.min(22, cs * 0.5));
       ctx.font = `700 ${fs}px ${HAND}`;
       const tw = ctx.measureText(u.text).width + fs * 1.2, th = fs * 1.6;
-      const x = Math.min(innerWidth - tw / 2 - 6, Math.max(tw / 2 + 6, at.x)), y = Math.max(th + 60, at.y - cs * 1.5);
+      const above = at.y - cs * 1.5;
+      const x = Math.min(innerWidth - tw / 2 - 6, Math.max(tw / 2 + 6, at.x)), y = above - th / 2 < this.oy ? at.y + cs * 1.6 : above;
       const k = Math.min(1, (2.6 - u.life) / 0.1), fade = Math.min(1, u.life / 0.3);
       ctx.save(); ctx.globalAlpha = fade; ctx.translate(x, y); ctx.scale(k, k);
       ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
