@@ -202,7 +202,9 @@ export function roofProp(c: Ctx, city: string, x: number, y: number, cs: number,
       for (let k = 0; k < 3; k++) { c.beginPath(); box(c, x - cs * 0.3 + k * cs * 0.22, y - cs * 0.1, cs * 0.16, cs * 0.2, seed + k, 0.3); c.fillStyle = '#b5543c'; c.fill(); c.stroke(); }
       return;
     case 'bangkok': // potted plants
-      for (let k = 0; k < 2; k++) { c.beginPath(); circle(c, x - cs * 0.2 + k * cs * 0.4, y, cs * 0.15, seed + k, 0.6); c.fillStyle = '#5bb35b'; c.fill(); c.stroke(); }
+      c.beginPath(); box(c, x - cs * 0.14, y, cs * 0.28, cs * 0.22, seed, 0.3); c.fillStyle = '#c8673d'; c.fill(); c.stroke();
+      c.fillStyle = '#5bb35b';
+      for (let k = 0; k < 3; k++) { c.beginPath(); blob(c, [[x, y + cs * 0.02], [x + (k - 1) * cs * 0.3, y - cs * 0.3 + Math.abs(k - 1) * cs * 0.1], [x + (k - 1) * cs * 0.12, y - cs * 0.1]], seed + k, 0.4); c.fill(); c.stroke(); }
       return;
     case 'mexico': { // a washing line
       c.beginPath(); line(c, x - cs * 0.5, y, x + cs * 0.5, y, seed, 0.5); c.stroke();

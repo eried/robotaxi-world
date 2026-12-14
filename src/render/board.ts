@@ -18,24 +18,19 @@ let grainTile: HTMLCanvasElement | null = null;
 
 interface Block { x: number; y: number; w: number; h: number; tile: number; id: number }
 
+/** Splits blocked tiles into rectangles (greedy: widest run, then as many rows as match). */
 function blocks(m: CityMap): Block[] {
   const seen = new Uint8Array(m.w * m.h), out: Block[] = [];
-  for (let i = 0; i < m.tiles.length; i++) {
-    const t = m.tiles[i];
-    if (seen[i] || !m.blocked[i]) continue;
-    let x0 = m.w, y0 = m.h, x1 = 0, y1 = 0;
-    const q = [i];
-    seen[i] = 1;
-    for (let k = 0; k < q.length; k++) {
-      const c = q[k], x = c % m.w, y = Math.floor(c / m.w);
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy, n = ny * m.w + nx;
-        if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || seen[n] || m.tiles[n] !== t) continue;
-        seen[n] = 1; q.push(n);
-      }
-    }
-    out.push({ x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, tile: t, id: out.length });
+  const same = (x: number, y: number, t: number) => x < m.w && y < m.h && !seen[y * m.w + x] && m.blocked[y * m.w + x] && m.tiles[y * m.w + x] === t;
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const t = m.tiles[y * m.w + x];
+    if (!same(x, y, t)) continue;
+    let w = 1;
+    while (same(x + w, y, t)) w++;
+    let h = 1;
+    while (y + h < m.h && Array.from({ length: w }, (_, k) => same(x + k, y + h, t)).every(Boolean)) h++;
+    for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) seen[yy * m.w + xx] = 1;
+    out.push({ x, y, w, h, tile: t, id: out.length });
   }
   return out;
 }
