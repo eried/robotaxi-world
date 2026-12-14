@@ -17,7 +17,7 @@ const CITY_NAME: Record<CityId, string> = { ny: 'New York', bangkok: 'Bangkok', 
 const CITY_BLURB: Record<CityId, string> = {
   ny: 'Yellow cabs. Right turns only, mostly.',
   bangkok: 'Tuk-tuks zigzag, and grab anyone waiting on a corner.',
-  london: 'Black cabs know where I am. The dotted line says which of me.',
+  london: 'Black cabs know where I am. The red crosshair says which of me.',
   mexico: 'Beetles. Straight, then straight back. My turf is a wall.',
   tokyo: 'Sedans on a timetable. Very polite. Very persistent.',
 };
@@ -385,6 +385,9 @@ function refreshHud() {
 
 // ---------- what happened this tick ----------
 
+const bonkAt = new Map<number, number>();
+let lastBonk = 0;
+
 function events() {
   for (const e of s.events) {
     switch (e.type) {
@@ -431,10 +434,15 @@ function events() {
       case 'flag':
         if (!attract) audio.flag(0);
         break;
-      case 'bonk':
-        if (!attract && Math.random() < 0.5) view.float(e.x, e.y, 'bonk', '#4a5a80');
-        if (!attract) audio.bonk();
+      case 'bonk': {
+        // a lesson, not a drum track: each beetle bonks out loud once every 4 s, and the sound at most once a second
+        const now = performance.now();
+        if (attract || now - (bonkAt.get(e.rival) ?? -1e9) < 4000) break;
+        bonkAt.set(e.rival, now);
+        view.float(e.x, e.y, 'bonk', '#4a5a80');
+        if (now - lastBonk > 1000) { audio.bonk(); lastBonk = now; }
         break;
+      }
       case 'polite':
         view.bubble(e.x, e.y, politeLine(), e.rival);
         if (!attract) audio.polite();

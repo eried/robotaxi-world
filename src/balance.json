@@ -476,15 +476,6 @@
      "count": 1
     },
     {
-     "kind": "tuktuk",
-     "at": [
-      7,
-      10
-     ],
-     "dir": 1,
-     "count": 0
-    },
-    {
      "kind": "black",
      "at": [
       0,

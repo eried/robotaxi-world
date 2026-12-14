@@ -37,8 +37,9 @@ export class Audio {
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -20; comp.ratio.value = 4;
       const limit = c.createDynamicsCompressor(); // a brick wall so the louder mix never clips
-      limit.threshold.value = -3; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
-      this.master.connect(comp).connect(limit).connect(c.destination);
+      limit.threshold.value = -6; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.001; limit.release.value = 0.1;
+      const trim = c.createGain(); trim.gain.value = 0.9; // keeps peaks under -1 dBFS
+      this.master.connect(comp).connect(limit).connect(trim).connect(c.destination);
       this.musicBus = c.createGain();
       this.sfxBus = c.createGain();
       this.musicTone = c.createBiquadFilter();
@@ -56,8 +57,8 @@ export class Audio {
 
   apply() {
     if (!this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(this.music ? 0.34 * this.ducked : 0, this.ctx.currentTime, 0.05);
-    this.sfxBus.gain.setTargetAtTime(this.sound ? 0.9 : 0, this.ctx.currentTime, 0.05);
+    this.musicBus.gain.setTargetAtTime(this.music ? 0.6 * this.ducked : 0, this.ctx.currentTime, 0.05);
+    this.sfxBus.gain.setTargetAtTime(this.sound ? 1.2 : 0, this.ctx.currentTime, 0.05);
   }
 
   private ducked = 1;
@@ -65,7 +66,7 @@ export class Audio {
   duck(level: number) {
     if (!this.ctx || level === this.ducked) return;
     this.ducked = level;
-    this.musicBus.gain.setTargetAtTime(this.music ? 0.34 * level : 0, this.ctx.currentTime, 0.12);
+    this.musicBus.gain.setTargetAtTime(this.music ? 0.6 * level : 0, this.ctx.currentTime, 0.12);
   }
 
   /** Stops the clock while the tab is hidden, so nothing shouts over a frozen game. */
@@ -97,7 +98,7 @@ export class Audio {
     // muffled for a moment as the street goes slow, then open enough that the tune still carries
     const f = this.musicTone.frequency, t = this.ctx.currentTime;
     f.cancelScheduledValues(t);
-    if (on) { f.setTargetAtTime(1200, t, 0.12); f.setTargetAtTime(3200, t + 1.2, 0.4); }
+    if (on) { f.setTargetAtTime(1800, t, 0.12); f.setTargetAtTime(3400, t + 0.6, 0.35); }
     else f.setTargetAtTime(18000, t, 0.3);
   }
   get thin() { return this.thinned; }

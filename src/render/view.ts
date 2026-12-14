@@ -210,8 +210,8 @@ export class View {
       }
     }
 
-    // a black cab's quarry: a faint dotted line to the cab of mine it is driving at
-    ctx.save(); ctx.setLineDash([cs * 0.12, cs * 0.22]); ctx.lineWidth = Math.max(1.5, cs * 0.06); ctx.strokeStyle = 'rgba(43,42,53,.45)';
+    // a black cab's quarry: a red crosshair on the cab of mine it is driving at (only when it is within 10 streets)
+    const hunted = new Set<Cab>();
     for (const r of s.rivals) {
       if (r.kind !== 'black') continue;
       let best = Infinity, q: Cab | null = null;
@@ -220,19 +220,30 @@ export class View {
         const d = Math.abs(r.x - c.x) + Math.abs(r.y - c.y);
         if (d < best) { best = d; q = c; }
       }
-      if (!q) continue;
-      const p = rivalPos(r);
-      ctx.beginPath(); ctx.moveTo(p.x * cs, p.y * cs); ctx.lineTo(q.x * cs, q.y * cs); ctx.stroke();
+      if (q && best <= 10) hunted.add(q);
     }
-    ctx.restore();
+    if (hunted.size) {
+      ctx.save(); ctx.strokeStyle = '#d23a2f'; ctx.lineWidth = Math.max(2, cs * 0.08);
+      for (const q of hunted) {
+        const x = q.x * cs, y = q.y * cs, R = cs * 0.95, spin = this.calm ? 0 : now * 1.5;
+        ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const a = spin + k * Math.PI / 2;
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * R * 0.7, y + Math.sin(a) * R * 0.7); ctx.lineTo(x + Math.cos(a) * R * 1.3, y + Math.sin(a) * R * 1.3); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
 
-    // tuk-tuks stop where they turn: a crossing with a rider on it gets a warning box
+    // tuk-tuks stop where they turn: a rider on a crossing gets ink corner brackets
     if (s.rivals.some((r) => r.kind === 'tuktuk')) {
-      ctx.save(); ctx.setLineDash([cs * 0.15, cs * 0.1]); ctx.lineWidth = Math.max(2, cs * 0.07); ctx.strokeStyle = '#e07a1f';
+      ctx.save(); ctx.lineWidth = Math.max(2, cs * 0.08); ctx.strokeStyle = INK;
       for (const q of s.riders) {
         if (!s.map.cross[q.cell]) continue;
-        const x = (q.cell % s.w) * cs, y = Math.floor(q.cell / s.w) * cs;
-        ctx.strokeRect(x + cs * 0.06, y + cs * 0.06, cs * 0.88, cs * 0.88);
+        const x = (q.cell % s.w) * cs, y = Math.floor(q.cell / s.w) * cs, k = cs * 0.3;
+        for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + cs, y, -1, 1], [x, y + cs, 1, -1], [x + cs, y + cs, -1, -1]]) {
+          ctx.beginPath(); ctx.moveTo(cx + sx * k, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + sy * k); ctx.stroke();
+        }
       }
       ctx.restore();
     }
