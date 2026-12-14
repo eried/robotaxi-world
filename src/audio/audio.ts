@@ -33,7 +33,7 @@ export class Audio {
       this.ctx = new AC();
       const c = this.ctx;
       this.master = c.createGain();
-      this.master.gain.value = 2.0; // about -16 LUFS in play, so a phone speaker can be heard
+      this.master.gain.value = 2.3; // about -16 LUFS in play, so a phone speaker can be heard
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -20; comp.ratio.value = 4;
       const limit = c.createDynamicsCompressor(); // a brick wall so the louder mix never clips
@@ -57,7 +57,7 @@ export class Audio {
 
   apply() {
     if (!this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(this.music ? 0.6 * this.ducked : 0, this.ctx.currentTime, 0.05);
+    this.musicBus.gain.setTargetAtTime(this.music ? 0.6 * (this.song?.gain ?? 1) * this.ducked : 0, this.ctx.currentTime, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.sound ? 1.2 : 0, this.ctx.currentTime, 0.05);
   }
 
@@ -66,7 +66,7 @@ export class Audio {
   duck(level: number) {
     if (!this.ctx || level === this.ducked) return;
     this.ducked = level;
-    this.musicBus.gain.setTargetAtTime(this.music ? 0.6 * level : 0, this.ctx.currentTime, 0.12);
+    this.musicBus.gain.setTargetAtTime(this.music ? 0.6 * (this.song?.gain ?? 1) * level : 0, this.ctx.currentTime, 0.12);
   }
 
   /** Stops the clock while the tab is hidden, so nothing shouts over a frozen game. */
@@ -288,8 +288,8 @@ export class Audio {
     if (this.tension && i % 2 === 1) this.noise(t, 0.03, 0.06, b, 'highpass', 9000);
     if (at(s.kick)) { this.tone(t, 150, 0.22, 'sine', s.kick[i] === 'X' ? 0.9 : 0.7, b, 42); }
     if (at(s.snare)) { this.noise(t, 0.14, 0.32, b, 'highpass', 1600); this.tone(t, 190, 0.08, 'triangle', 0.25, b, 140); }
-    if (at(s.hat)) this.noise(t, s.hat[i] === 'X' ? 0.12 : 0.04, 0.12, b, 'highpass', 7500);
-    if (s.shaker && at(s.shaker)) this.noise(t, 0.07, 0.07, b, 'bandpass', 4500, 2);
+    if (at(s.hat) && !(loop === 1 && s.leadVoice === 'chip' && i % 2 === 1)) this.noise(t, s.hat[i] === 'X' ? 0.12 : 0.04, 0.12, b, 'highpass', 7500);
+    if (s.shaker && at(s.shaker) && loop !== 1) this.noise(t, 0.07, 0.07, b, 'bandpass', 4500, 2);
     const bn = s.bass[i];
     if (bn && bn !== '.' && bn !== '-') {
       let len = 1;
@@ -299,7 +299,7 @@ export class Audio {
     }
     // second pass: an offbeat bass arpeggio walks the chord
     if (loop === 1 && i % 4 === 2) this.tone(t, midi(s.root - 12 + chord[0] + [0, chord[1], chord[2], chord[1]][(i >> 2) & 3]), sd * 1.5, 'triangle', 0.14, b, undefined, 1200);
-    // fourth pass: the lead's two-bar rest becomes a chord arpeggio in sixteenths, so it is a break, not a hole
+    // fourth pass: the lead's two-bar rest becomes a chord arpeggio in eighths, so it is a break, not a hole
     if (loop === 3 && bar % 4 < 2 && i % 2 === 0) this.tone(t, midi(s.root + 12 + chord[0] + [0, chord[1], chord[2], 12][(i >> 1) & 3]), sd * 1.2, 'triangle', 0.06, b, undefined, 3000);
     if (at(s.stab)) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root + chord[0] + n), sd * 1.6, 'triangle', 0.07, b, undefined, 2200);
     const lead = s.lead[(bar % (s.lead.length / 16 | 0)) * 16 + i] ?? '.';
@@ -314,10 +314,13 @@ export class Audio {
       // the third time round: up an octave if it stays sweet, or, for leads already bright, down one for a darker pass
       const n = loop !== 2 ? base : !bright && base + 12 <= 84 ? base + 12 : bright && base - 12 >= s.root ? base - 12 : base;
       this.leadNote(s, t, midi(n), sd * len);
-      // second pass: a quiet harmony a third above, in the scale, so it never clashes
+      // second pass: a harmony on the nearest chord tone a third or fourth above the tune, so it always sits in the chord
       if (loop === 1) {
-        const h = deg + 2, hn = s.root + 12 + s.scale[h % s.scale.length] + 12 * Math.floor(h / s.scale.length);
-        if (hn <= 86) this.tone(t, midi(hn), sd * len * 0.9, 'triangle', 0.045, b, undefined, 2600);
+        const tones = [0, chord[1], chord[2]].map((k) => (s.root + chord[0] + k) % 12);
+        let hn = -1;
+        for (let up = 3; up <= 5 && hn < 0; up++) if (tones.includes((n + up) % 12)) hn = n + up;
+        const busy = s.leadVoice === 'pluck' || s.leadVoice === 'chip';
+        if (hn > 0 && hn <= 86) this.tone(t, midi(hn), sd * len * 0.9, 'triangle', busy ? 0.075 : 0.045, b, undefined, 2600);
       }
     }
   }

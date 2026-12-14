@@ -237,11 +237,13 @@ export class View {
 
     // tuk-tuks stop where they turn: a rider on a crossing gets ink corner brackets
     if (s.rivals.some((r) => r.kind === 'tuktuk')) {
-      ctx.save(); ctx.lineWidth = Math.max(2, cs * 0.08); ctx.strokeStyle = INK;
+      // on a phone a cell is ~17 px, so the frame grows to stay apart from the rider
+      const small = cs < 26, F = small ? cs * 1.5 : cs, k = F * (small ? 0.4 : 0.3);
+      ctx.save(); ctx.lineWidth = Math.max(2.5, cs * 0.08); ctx.strokeStyle = INK;
       for (const q of s.riders) {
         if (!s.map.cross[q.cell]) continue;
-        const x = (q.cell % s.w) * cs, y = Math.floor(q.cell / s.w) * cs, k = cs * 0.3;
-        for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + cs, y, -1, 1], [x, y + cs, 1, -1], [x + cs, y + cs, -1, -1]]) {
+        const x = (q.cell % s.w + 0.5) * cs - F / 2, y = (Math.floor(q.cell / s.w) + 0.5) * cs - F / 2;
+        for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + F, y, -1, 1], [x, y + F, 1, -1], [x + F, y + F, -1, -1]]) {
           ctx.beginPath(); ctx.moveTo(cx + sx * k, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + sy * k); ctx.stroke();
         }
       }

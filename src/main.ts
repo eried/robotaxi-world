@@ -386,7 +386,7 @@ function refreshHud() {
 // ---------- what happened this tick ----------
 
 const bonkAt = new Map<number, number>();
-let lastBonk = 0;
+let lastBonk = 0, lastBonkFloat = 0;
 
 function events() {
   for (const e of s.events) {
@@ -437,9 +437,9 @@ function events() {
       case 'bonk': {
         // a lesson, not a drum track: each beetle bonks out loud once every 4 s, and the sound at most once a second
         const now = performance.now();
-        if (attract || now - (bonkAt.get(e.rival) ?? -1e9) < 4000) break;
+        if (attract || now - (bonkAt.get(e.rival) ?? -1e9) < 12000) break;
         bonkAt.set(e.rival, now);
-        view.float(e.x, e.y, 'bonk', '#4a5a80');
+        if (now - lastBonkFloat > 2000) { view.float(e.x, e.y, 'bonk', '#4a5a80'); lastBonkFloat = now; }
         if (now - lastBonk > 1000) { audio.bonk(); lastBonk = now; }
         break;
       }
@@ -602,7 +602,7 @@ function frame(now: number) {
       ui.hint.pts = pts ? preview(s, c.id, pts) : [];
     }
   }
-  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.75 : 1);
+  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.7 : 1);
   audio.thin = ui.slow && mode === 'play';
   audio.tension = !attract && mode === 'play' && s.phase === 'play' && s.stolen >= s.level.target - 3;
   audio.ahead = attract || s.served >= s.stolen;
