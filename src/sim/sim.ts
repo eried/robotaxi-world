@@ -103,32 +103,15 @@ const streetNear = (s: State, x: number, y: number) => {
   return nearest(s.w, s.h, cy * s.w + cx, (i) => !s.map.blocked[i]);
 };
 
-/** How far the streets take me: through each cell centre in turn. */
-function roadLength(s: State, from: Pt, cells: number[]) {
-  let len = 0, p = from;
-  for (const i of cells) { const q = center(s, i); len += Math.hypot(q.x - p.x, q.y - p.y); p = q; }
-  return len;
-}
-
-/** True when a straight line between two points passes over at least one building. */
-function overBuildings(s: State, a: Pt, b: Pt) {
-  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 3);
-  for (let k = 1; k < n; k++) {
-    const x = Math.floor(a.x + ((b.x - a.x) * k) / n), y = Math.floor(a.y + ((b.y - a.y) * k) / n);
-    if (s.map.blocked[y * s.w + x]) return true;
-  }
-  return false;
-}
-
 /** Plans a route from a cell through each goal cell in turn. Each goal is a flag. */
-function plan(s: State, from: Pt, fromCell: number, goals: number[], hops = 0): Waypoint[] {
+function plan(s: State, from: Pt, fromCell: number, goals: number[], hops = 0, roofs: boolean[] = []): Waypoint[] {
   const out: Waypoint[] = [];
   let pos = from, cell = fromCell;
-  for (const goal of goals) {
+  for (const [n, goal] of goals.entries()) {
     const cells = findPath(s.w, s.h, s.map.blocked, cell, goal);
-    // a Roadster with hops left flies straight when the streets would take it the long way round
-    const g = center(s, goal), straight = Math.hypot(g.x - pos.x, g.y - pos.y);
-    if (hops > 0 && straight > 2 && overBuildings(s, pos, g) && (!cells || roadLength(s, pos, cells) >= straight + B.roadster.saves)) {
+    // a Roadster flies to a flag I put on a roof, landing on the street nearest to it
+    const g = center(s, goal);
+    if (hops > 0 && roofs[n]) {
       out.push({ ...g, flag: true, fly: true });
       hops--;
       pos = g; cell = goal;
@@ -150,7 +133,8 @@ export function command(s: State, cabId: number, pts: Pt[]) {
   const c = s.cabs.find((k) => k.id === cabId);
   if (!c || s.phase !== 'play') return;
   if (c.air) return; // no new orders mid-air; it lands first
-  c.path = plan(s, { x: c.x, y: c.y }, c.cell, pts.map((p) => streetNear(s, p.x, p.y)), c.roadster && !c.limp ? c.hops : 0);
+  const roofs = pts.map((p) => !!s.map.blocked[Math.floor(p.y) * s.w + Math.floor(p.x)]);
+  c.path = plan(s, { x: c.x, y: c.y }, c.cell, pts.map((p) => streetNear(s, p.x, p.y)), c.roadster && !c.limp ? c.hops : 0, roofs);
 }
 
 /** Snaps a board point to the street cell a command would use (for drawing flags where they'll land). */

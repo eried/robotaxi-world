@@ -1,6 +1,9 @@
 // Pencil-and-crayon helpers. Every wobble comes from a seeded hash, so a drawing holds still
 // until its seed changes; changing the seed a few times a second gives the hand-drawn "boil".
 export const INK = '#2b2a35';
+/** Labels, numbers and anything the game itself says: rounded and tidy. */
+export const UI = '"Fredoka Variable", "Fredoka", system-ui, sans-serif';
+/** What people and cabs say: hand-lettered. */
 export const HAND = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Comic Neue", cursive';
 
 export function hash(a: number, b = 0, c = 0): number {

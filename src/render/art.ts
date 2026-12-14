@@ -23,7 +23,7 @@ export function car(c: Ctx, kind: Kind | 'cab' | 'roadster', cs: number, seed: n
       wheels(c, L, W * 0.98, seed);
       c.beginPath();
       blob(c, [[-L * 0.5, -W * 0.44], [L * 0.2, -W * 0.5], [L * 0.5, -W * 0.3], [L * 0.52, W * 0.3], [L * 0.2, W * 0.5], [-L * 0.5, W * 0.44]], seed, 0.6);
-      c.fillStyle = opts.limp ? '#bfae86' : '#e6c46c'; c.fill(); outline(c, cs);
+      c.fillStyle = opts.limp ? '#c4b694' : '#ecd18c'; c.fill(); outline(c, cs);
       c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); box(c, -L * 0.42, -W * 0.4, L * 0.5, W * 0.1, seed + 8, 0.3); c.fill();
       c.beginPath();
       blob(c, [[-L * 0.3, -W * 0.33], [L * 0.16, -W * 0.36], [L * 0.32, -W * 0.2], [L * 0.32, W * 0.2], [L * 0.16, W * 0.36], [-L * 0.3, W * 0.33]], seed + 3, 0.5);

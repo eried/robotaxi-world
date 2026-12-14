@@ -19,5 +19,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/fredoka": "^5.3.1"
   }
 }

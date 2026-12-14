@@ -1,4 +1,5 @@
 // The browser side: screens, input, sound and the frame loop. The rules live in sim/, untouched by any of this.
+import '@fontsource-variable/fredoka/wght.css';
 import './style.css';
 import B from './balance.json';
 import { audio, type Word } from './audio/audio';
@@ -38,7 +39,8 @@ let level: Level = LEVELS[0];
 let s: State = newGame(level);
 let attract = true; // the title screen has a bot playing behind it
 let mind: Mind = { rng: 7 };
-const ui: UiState = { selected: -1, slow: false, cursor: null, calls: new Map() };
+const ui: UiState = { selected: -1, slow: false, cursor: null, calls: new Map(), hint: null };
+let hintClock = 0;
 let flags: Pt[] = [];
 let idle = 0;
 let acc = 0;
@@ -121,6 +123,10 @@ function tourScreen() {
   </div>`);
   screen.querySelectorAll<HTMLElement>('.city__icon').forEach((el) => el.dataset.kinds!.split(',').forEach((k, i) => el.appendChild(View.icon(k as Kind, 40, i + 3))));
   on('#back', titleScreen);
+  if (keyed) {
+    const next = LEVELS.findIndex((l, i) => unlocked(i) && !save.stars[l.id]);
+    screen.querySelector<HTMLElement>(`[data-level="${next < 0 ? 0 : next}"]`)?.focus();
+  }
   screen.querySelectorAll<HTMLElement>('[data-level]').forEach((el) => el.addEventListener('click', () => { audio.unlock(); audio.click(); cardScreen(Number(el.dataset.level)); }));
 }
 
@@ -136,7 +142,6 @@ function cardScreen(i: number) {
     <p class="gag">${level.gag}</p>
     <div class="rules">${kinds.map((k) => `<div class="rule"><span data-icon="${k}"></span><div><b>${NAMES[k]}.</b> ${RULES[k]}</div></div>`).join('')}</div>
     ${first ? '<p>Tap a Cybercab, then tap the street to drop flags. Get back to the gold and the loop is mine, riders included. Old cabs that touch my trail cut it.</p>' : ''}
-    <p>Serve ${B.roadster.riders} riders in one loop and a silver Roadster turns up, once per level. It hops over buildings when the streets go the long way, ${B.roadster.hops} times.</p>
     <p><b>First to ${level.target} riders wins.</b> Riders who wait too long walk off, and that counts for the old cabs. So does every cut.</p>
     <div class="row"><button class="btn" id="drive" autofocus>Drive</button><button class="btn btn--plain" id="levels">Levels</button></div>
   </div>`);
@@ -191,7 +196,8 @@ function creditsScreen() {
     <small>Credits</small>
     <h1>Who did what</h1>
     <ul>
-      <li>Game, art, music and voices made for this game in code. No samples, no images, no fonts downloaded.</li>
+      <li>Game, art, music and voices made for this game in code. No samples, no images.</li>
+      <li>Fredoka font by Milena Brandão and Hafontia, SIL Open Font License.</li>
       <li>Code by Erwin Ried, with help from Claude.</li>
       <li>Cars are my own doodles. No logos, no real taxi companies.</li>
     </ul>
@@ -217,6 +223,8 @@ function begin(l: Level) {
   s = newGame(l);
   flags = []; idle = 0; acc = 0; endTimer = -1; lastMe = 0; lastThem = 0;
   ui.selected = -1; ui.slow = false; ui.calls.clear(); ui.cursor = null;
+  ui.hint = LEVELS.indexOf(l) === 0 ? { cab: s.cabs[0].id, pts: [], pulse: true } : null;
+  hintClock = 0;
   view.reset();
   hud.hidden = true; dock.hidden = true;
   $('name').textContent = l.name;
@@ -232,6 +240,7 @@ function select(id: number) {
   if (ui.selected === id) return finish();
   if (ui.selected >= 0) finish(false);
   ui.selected = id; ui.slow = true; flags = []; idle = 0;
+  if (ui.hint) ui.hint.pulse = false;
   audio.select();
   refreshDock();
 }
@@ -246,10 +255,11 @@ function finish(sound = true) {
 function addFlag(p: Pt) {
   const cab = s.cabs.find((c) => c.id === ui.selected);
   if (!cab || flags.length >= MAX_FLAGS) return;
-  const q = snap(s, p);
-  const last = flags[flags.length - 1];
-  if (last && Math.hypot(last.x - q.x, last.y - q.y) < 0.5) return;
-  flags.push(q);
+  if (cab.air) { statusEl.textContent = 'In the air. Plan when it lands.'; statusHold = 1.5; return; }
+  // keep the raw tap: a tap on a roof is how a Roadster is told to hop
+  const q = snap(s, p), last = flags[flags.length - 1];
+  if (last && Math.hypot(snap(s, last).x - q.x, snap(s, last).y - q.y) < 0.5) return;
+  flags.push({ x: p.x, y: p.y });
   command(s, cab.id, flags);
   idle = 0;
   audio.flag(flags.length - 1);
@@ -283,7 +293,7 @@ function tapBoard(p: Pt) {
   for (const c of s.cabs) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (d < best) { best = d; near = c.id; } }
   if (ui.selected >= 0) {
     // tapping the selected cab again means done; keep that target tight so a flag right next to it still lands
-    if (dist(ui.selected) < Math.max(0.5, 10 / view.cs)) {
+    if (dist(ui.selected) < (flags.length ? Math.max(0.5, 10 / view.cs) : reach)) {
       // with flags down, tapping the cab means "and back here", which is how a loop closes
       if (flags.length) addFlag(p);
       return finish();
@@ -304,6 +314,8 @@ function refreshDock() {
   statusEl.classList.toggle('is-slow', sel);
   const narrow = innerWidth < 620;
   statusEl.textContent = !sel ? 'Tap a Cybercab.'
+    : !flags.length && s.cabs.find((c) => c.id === ui.selected)?.roadster && (s.cabs.find((c) => c.id === ui.selected)?.hops ?? 0) > 0
+      ? (narrow ? 'Street, or a roof to hop.' : 'Roadster. Tap the street, or a roof to hop over it.')
     : !flags.length ? (narrow ? 'Slow mo. Tap the street.' : 'Slow motion. Tap the street to drop a flag.')
     : flags.length >= MAX_FLAGS ? 'That is enough flags.'
     : narrow ? `Flag ${flags.length}.` : `Flag ${flags.length}. Another, or Go.`;
@@ -316,9 +328,7 @@ function refreshHud() {
   me.textContent = String(s.served); them.textContent = String(s.stolen);
   const n = s.cabs.length, left = Math.max(0, Math.ceil(s.level.timeLimit - s.tick * DT));
   $('cabs').textContent = `${n} cab${n === 1 ? '' : 's'}`;
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-  const t = $('time');
-  if (t.textContent !== clock) { t.textContent = clock; t.classList.toggle('is-low', left <= 30); }
+  void left;
 }
 
 // ---------- what happened this tick ----------
@@ -327,6 +337,7 @@ function events() {
   for (const e of s.events) {
     switch (e.type) {
       case 'capture':
+        if (!attract) ui.hint = null;
         view.captured(s, e.cells, e.x, e.y);
         if (!attract) audio.capture(e.cells.length, e.riders.length);
         if (e.riders.length) view.float(e.x, e.y, `+${e.riders.length}`, '#1d8f78', true);
@@ -357,7 +368,7 @@ function events() {
       case 'roadster':
         view.pop(e.cab);
         view.float(e.x, e.y, 'Roadster!', '#4f7fae', true);
-        setTimeout(() => view.bubble(e.x, e.y, `${B.roadster.hops} hops over the roofs. Use them well.`), 500);
+        setTimeout(() => view.bubble(e.x, e.y, `Tap a roof to hop over it. ${B.roadster.hops} hops.`), 500);
         if (!attract) audio.roadster();
         break;
       case 'fly':
@@ -377,7 +388,7 @@ function events() {
         break;
       case 'stolen':
         if (e.kind) { view.bubble(e.x, e.y, stolenLine(e.kind), e.rival); if (!attract) audio.stolen(); }
-        else { view.bubble(e.x, e.y, walkedLine()); view.float(e.x, e.y, '+1 for them', '#4a5a80'); if (!attract) audio.stolen(); }
+        else { view.bubble(e.x, e.y, walkedLine()); setTimeout(() => view.float(e.x, e.y + 1.2, '+1 for them', '#4a5a80'), 300); if (!attract) audio.stolen(); }
         break;
       case 'won':
       case 'lost':
@@ -408,7 +419,7 @@ function onStep(stepNo: number, time: number) {
   const r = s.riders.find((k) => k.id === who)!;
   const [word, text] = CALL_WORDS[(r.id + Math.floor(stepNo / 32)) % CALL_WORDS.length];
   const delay = Math.max(0, time - audio.now);
-  if (!attract) audio.say(word as Word, audio.voiceTone(r.id + (worst >= 0.8 ? 1 : 0), stepNo), time, 0.45 + worst * 0.6);
+  if (!attract && worst >= 0.5) audio.say(word as Word, audio.voiceTone(r.id + (worst >= 0.8 ? 1 : 0), stepNo), time, 0.45 + worst * 0.6);
   ui.calls.set(r.id, { t: view.time + delay, word: worst >= 0.8 ? text.replace('!', '!!') : text });
 }
 audio.onStep = onStep;
@@ -515,6 +526,11 @@ function frame(now: number) {
   }
   if (endTimer > 0) { endTimer -= real; if (endTimer <= 0) { hud.hidden = true; dock.hidden = true; resultScreen(); } }
   if (!attract) refreshHud();
+  if (ui.hint && mode === 'play' && (hintClock -= real) <= 0) { // refresh the suggested first loop every few seconds
+    hintClock = 3;
+    const c = s.cabs.find((k) => k.id === ui.hint!.cab) ?? s.cabs[0];
+    if (c) { ui.hint.cab = c.id; ui.hint.pts = (!c.path.length && s.owned[c.cell] && suggest(s, c.id, { rng: 5 })) || []; }
+  }
   audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.6 : 1);
   goBtn.style.setProperty('--t', String(Math.min(1, idle / IDLE_GO)));
   if (statusHold > 0 && (statusHold -= real) <= 0) refreshDock();
@@ -533,6 +549,8 @@ window.__game = {
 };
 
 resize();
+// canvas text only uses a web font once it has loaded, so ask for it before the first frame
+void document.fonts?.load('600 20px "Fredoka Variable"');
 $('loading').remove();
 titleScreen();
 requestAnimationFrame(frame);

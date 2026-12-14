@@ -160,7 +160,7 @@ describe('determinism', () => {
 });
 
 describe('roadster', () => {
-  // NY streets: columns x%6<2, rows y%5<2. From (0,12) to (12,0) the streets zigzag; the straight line crosses roofs
+  // NY streets: columns x%6<2, rows y%5<2, so (10,3) is a roof. A flag on a roof is a hop; on a street it is a drive
   const withRoadster = () => {
     const s = newGame(level({ rivals: [] }));
     const c = s.cabs[0];
@@ -168,9 +168,9 @@ describe('roadster', () => {
     return { s, c };
   };
 
-  it('flies straight over buildings, spending one hop, and lands on the street', () => {
+  it('flies straight to a flag on a roof, spending one hop, and lands on the street', () => {
     const { s, c } = withRoadster();
-    command(s, c.id, [{ x: 12.5, y: 0.5 }]);
+    command(s, c.id, [{ x: 10.5, y: 3.5 }]);
     expect(c.path).toHaveLength(1);
     expect(c.path[0].fly).toBe(true);
     let flew = 0, overRoof = false;
@@ -186,13 +186,15 @@ describe('roadster', () => {
     expect(s.map.blocked[c.cell]).toBe(0);
   });
 
-  it('drives the streets once its hops are gone, and plain Cybercabs never fly', () => {
+  it('drives to street flags, drives once hops are gone, and plain Cybercabs never fly', () => {
     const { s, c } = withRoadster();
-    c.hops = 0;
     command(s, c.id, [{ x: 12.5, y: 0.5 }]);
     expect(c.path.some((w) => w.fly)).toBe(false);
+    c.hops = 0;
+    command(s, c.id, [{ x: 10.5, y: 3.5 }]);
+    expect(c.path.some((w) => w.fly)).toBe(false);
     c.roadster = false; c.hops = 3; // a plain Cybercab, even with hops set, stays on the road
-    command(s, c.id, [{ x: 12.5, y: 0.5 }]);
+    command(s, c.id, [{ x: 10.5, y: 3.5 }]);
     expect(c.path.some((w) => w.fly)).toBe(false);
   });
 

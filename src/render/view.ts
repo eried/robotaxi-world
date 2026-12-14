@@ -4,7 +4,7 @@ import B from '../balance.json';
 import { impatience, rivalPos, type Cab, type Kind, type State } from '../sim/sim';
 import { car, rider } from './art';
 import { paintCity } from './board';
-import { blob, box, circle, crayon, hatch, HAND, INK, jit, line, rect } from './sketch';
+import { blob, box, circle, crayon, hatch, HAND, INK, jit, line, rect, UI } from './sketch';
 
 type Pt = { x: number; y: number };
 interface Floater { x: number; y: number; text: string; life: number; color: string; big?: boolean }
@@ -18,6 +18,8 @@ export interface UiState {
   cursor: Pt | null;
   /** rider id → [start time, word] for the little call animation */
   calls: Map<number, { t: number; word: string }>;
+  /** first-level help: a cab to pulse and a faint loop to copy */
+  hint: { cab: number; pts: Pt[]; pulse: boolean } | null;
 }
 
 const BOIL = 0.22; // seconds per wobble frame
@@ -35,6 +37,7 @@ export class View {
   private puffs: Puff[] = [];
   private bounce = new Map<number, number>();
   private lift = new Map<number, number>();
+  private pulseCab = -1;
   private appear = new Map<number, number>();
   private rivalAng = new Map<number, number>();
   private puffClock = new Map<number, number>();
@@ -56,6 +59,9 @@ export class View {
     const u = (px - this.ox) / this.cs, v = (py - this.oy) / this.cs;
     return this.rot ? { x: v, y: this.bh - u } : { x: u, y: v };
   }
+
+  /** "Up the screen", as a board-space direction (the board may be turned). */
+  get up(): Pt { return this.rot ? { x: -1, y: 0 } : { x: 0, y: -1 }; }
 
   toScreen(x: number, y: number): Pt {
     return this.rot ? { x: this.ox + (this.bh - y) * this.cs, y: this.oy + x * this.cs } : { x: this.ox + x * this.cs, y: this.oy + y * this.cs };
@@ -157,20 +163,44 @@ export class View {
     // planned routes: a dotted pencil line
     for (const c of s.cabs) {
       if (!c.path.length) continue;
-      ctx.setLineDash([cs * 0.08, cs * 0.22]);
       ctx.lineWidth = Math.max(2, cs * 0.1);
-      ctx.strokeStyle = c.id === ui.selected ? INK : 'rgba(43,42,53,.55)';
-      ctx.beginPath(); ctx.moveTo(c.x * cs, c.y * cs);
+      const ink = c.id === ui.selected ? INK : 'rgba(43,42,53,.55)';
       let px = c.x, py = c.y;
       for (const p of c.path) {
-        if (p.fly) { // a hop: an arc bowing up the screen
-          const mx = (px + p.x) / 2, my = (py + p.y) / 2, d = Math.hypot(p.x - px, p.y - py);
-          ctx.quadraticCurveTo((mx - d * 0.18) * cs, (my - d * 0.18) * cs, p.x * cs, p.y * cs);
-        } else ctx.lineTo(p.x * cs, p.y * cs);
+        ctx.beginPath(); ctx.moveTo(px * cs, py * cs);
+        if (p.fly) { // a hop: a solid blue arc bowing up the screen, crossed at take-off and landing
+          const d = Math.hypot(p.x - px, p.y - py), u = this.up;
+          const mx = (px + p.x) / 2 + u.x * d * 0.25, my = (py + p.y) / 2 + u.y * d * 0.25;
+          ctx.setLineDash([]); ctx.strokeStyle = '#3d7fc4'; ctx.lineWidth = Math.max(3, cs * 0.14);
+          ctx.quadraticCurveTo(mx * cs, my * cs, p.x * cs, p.y * cs); ctx.stroke();
+          ctx.lineWidth = Math.max(2, cs * 0.1);
+          for (const [qx, qy] of [[px, py], [p.x, p.y]]) {
+            const k = cs * 0.22;
+            ctx.beginPath(); ctx.moveTo(qx * cs - k, qy * cs - k); ctx.lineTo(qx * cs + k, qy * cs + k); ctx.moveTo(qx * cs + k, qy * cs - k); ctx.lineTo(qx * cs - k, qy * cs + k); ctx.stroke();
+          }
+        } else {
+          ctx.setLineDash([cs * 0.08, cs * 0.22]); ctx.strokeStyle = ink;
+          ctx.lineTo(p.x * cs, p.y * cs); ctx.stroke();
+        }
         px = p.x; py = p.y;
       }
-      ctx.stroke();
       ctx.setLineDash([]);
+      ctx.setLineDash([]);
+    }
+
+    // first-level help: a faint pencil loop to copy
+    if (ui.hint && ui.selected < 0) {
+      const c = s.cabs.find((k) => k.id === ui.hint!.cab);
+      if (c && ui.hint.pts.length) {
+        ctx.save();
+        ctx.globalAlpha = 0.35 + Math.sin(now * 3) * 0.15;
+        ctx.strokeStyle = '#2bb6a6'; ctx.lineWidth = Math.max(3, cs * 0.16); ctx.setLineDash([cs * 0.3, cs * 0.25]);
+        ctx.beginPath(); ctx.moveTo(c.x * cs, c.y * cs);
+        for (const p of ui.hint.pts) ctx.lineTo(p.x * cs, p.y * cs);
+        ctx.stroke(); ctx.setLineDash([]);
+        for (const p of ui.hint.pts) { ctx.beginPath(); circle(ctx, p.x * cs, p.y * cs, cs * 0.25, 5, 0.5); ctx.stroke(); }
+        ctx.restore();
+      }
     }
 
     // exhaust puffs behind the old taxis
@@ -203,12 +233,13 @@ export class View {
 
     if (ui.slow) {
       ctx.fillStyle = 'rgba(43,42,53,.12)'; ctx.fillRect(0, 0, W, H);
-      const b = cs * 0.9;
-      for (const [x, y, w, h] of [[0, 0, W, b], [0, H - b, W, b], [0, b, b, H - 2 * b], [W - b, b, b, H - 2 * b]])
+      const b = Math.min(cs * 0.9, Math.max(6, Math.min(this.ox, this.oy) - 4)); // in the margin, never over the outer road
+      for (const [x, y, w, h] of [[-b, -b, W + 2 * b, b], [-b, H, W + 2 * b, b], [-b, 0, b, H], [W, 0, b, H]])
         hatch(ctx, x, y, w, h, Math.max(5, cs * 0.22), 71 + seedF, 'rgba(43,42,53,.45)', Math.max(1.5, cs * 0.06));
     }
 
     // my cabs
+    this.pulseCab = ui.hint?.pulse ? ui.hint.cab : -1;
     for (const c of s.cabs) this.cab(c, ui.selected === c.id, seedF, now, dt);
 
     // confetti
@@ -269,7 +300,7 @@ export class View {
     if (lift > 0) { // in the air: a small shadow left on the ground, the car drawn up and bigger
       ctx.fillStyle = 'rgba(43,42,53,.22)';
       ctx.beginPath(); ctx.ellipse(x + cs * 0.15, y + cs * 0.2, cs * 0.45 * (1 - lift * 0.3), cs * 0.28 * (1 - lift * 0.3), a, 0, 7); ctx.fill();
-      x -= cs * 0.55 * lift; y -= cs * 0.55 * lift; sc *= 1 + lift * 0.3;
+      x += this.up.x * cs * 0.7 * lift; y += this.up.y * cs * 0.7 * lift; sc *= 1 + lift * 0.3;
     }
     ctx.save();
     ctx.translate(x, y); ctx.rotate(a); ctx.scale(sc, 1 / Math.max(0.85, sc));
@@ -284,6 +315,13 @@ export class View {
     if (b > 0) { b -= dt; this.bounce.set(c.id, b); }
     const sc = 1 + Math.max(0, b) * Math.sin(b * 28) * 0.5;
     const x = c.x * cs, y = c.y * cs;
+    if (this.pulseCab === c.id) { // "tap me": a ring that keeps growing out of the cab
+      const k = (now * 0.9) % 1;
+      ctx.strokeStyle = `rgba(43,182,166,${1 - k})`; ctx.lineWidth = Math.max(3, cs * 0.14);
+      ctx.beginPath(); ctx.ellipse(x, y, cs * (0.8 + k * 1.4), cs * (0.8 + k * 1.4), 0, 0, 7); ctx.stroke();
+    }
+    ctx.strokeStyle = '#2bb6a6'; ctx.lineWidth = Math.max(2.5, cs * 0.11); // mine: a teal ring under each of my cars
+    ctx.beginPath(); ctx.ellipse(x, y, cs * 0.72, cs * 0.72, 0, 0, 7); ctx.stroke();
     if (sel) {
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(3, cs * 0.14);
       ctx.beginPath(); circle(ctx, x, y, cs * (0.95 + Math.sin(now * 9) * 0.08), seedF + c.id, 1.4); ctx.stroke();
@@ -296,17 +334,6 @@ export class View {
     this.lift.set(c.id, lift);
     const bob = lift ? Math.sin(now * 8) * 0.06 * lift : 0;
     this.carAt(c.roadster ? 'roadster' : 'cab', x, y, c.heading, sc, c.id * 17 + seedF, { limp: c.limp, light: sel, lift: lift + bob });
-    if (c.roadster && c.hops > 0) { // hops left, as little wing marks behind the car
-      ctx.fillStyle = '#7fb7e0'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-      for (let k = 0; k < c.hops; k++) {
-        const px = x - Math.cos(c.heading) * cs * (0.75 + k * 0.3), py = y - Math.sin(c.heading) * cs * (0.75 + k * 0.3);
-        ctx.beginPath(); circle(ctx, px, py, cs * 0.1, k + seedF, 0.5); ctx.fill(); ctx.stroke();
-      }
-    }
-    if (c.limp) { // a little spiral of smoke
-      ctx.strokeStyle = 'rgba(43,42,53,.6)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(x - cs * 0.1, y - cs * 0.55 - Math.sin(now * 6) * cs * 0.05, cs * 0.15, 0, Math.PI * 1.6); ctx.stroke();
-    }
   }
 
   private riders(s: State, ui: UiState, seedF: number, now: number) {
@@ -330,7 +357,7 @@ export class View {
       rider(ctx, r.id, p.x + shake, p.y - hop, rs, wave, r.id * 13 + seedF);
       if (imp >= 0.8 && !(call && age >= 0 && age < 0.75)) {
         const fs = Math.max(16, rs * 0.7), y = p.y - rs * 1.05 - Math.abs(Math.sin(now * 6)) * rs * 0.12;
-        ctx.font = `900 ${fs}px ${HAND}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `700 ${fs}px ${UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.lineWidth = 4; ctx.strokeStyle = '#fffdf6'; ctx.strokeText('!', p.x, y);
         ctx.fillStyle = '#e2453a'; ctx.fillText('!', p.x, y);
       }
@@ -360,14 +387,14 @@ export class View {
         const q = this.toScreen(p.x, p.y), sel = c.id === ui.selected, f = Math.max(cs * 1.3, 22);
         ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, f * 0.08);
         ctx.beginPath(); line(ctx, q.x, q.y + f * 0.1, q.x, q.y - f * 0.85, seedF + n, 0.5); ctx.stroke();
-        ctx.fillStyle = c.limp ? '#e2453a' : sel ? '#2bb6a6' : '#9ad8cf';
+        ctx.fillStyle = c.limp ? '#e2453a' : p.fly ? '#3d7fc4' : sel ? '#2bb6a6' : '#9ad8cf';
         ctx.beginPath(); blob(ctx, [[q.x, q.y - f * 0.85], [q.x + f * 0.55, q.y - f * 0.68], [q.x, q.y - f * 0.48]], seedF + n + c.id, 0.8);
         ctx.fill(); ctx.stroke();
         // the number sits on a cream tag at the foot of the pole
         const fs = Math.max(12, f * 0.32), tw = fs * 1.15;
         ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 1.8;
         ctx.beginPath(); box(ctx, q.x - tw / 2, q.y - tw * 0.2, tw, tw, seedF + n, 0.5); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = INK; ctx.font = `800 ${fs}px ${HAND}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = INK; ctx.font = `600 ${fs}px ${UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(String(n), q.x, q.y + tw * 0.3);
       }
     }
@@ -381,6 +408,13 @@ export class View {
     ctx.fillRect(bx, by, (bw * Math.max(0, c.battery)) / B.cab.battery, bh);
     ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
     ctx.beginPath(); rect(ctx, bx, by, bw, bh, c.id + seedF, 0.4); ctx.stroke();
+    if (c.roadster && c.hops > 0) { // hops left, on a blue tag beside the battery
+      const fs = Math.max(11, cs * 0.34), tw = fs * 1.9, th = fs * 1.25, tx = bx + bw + 3, ty = by + bh / 2 - th / 2;
+      ctx.fillStyle = '#3d7fc4'; ctx.fillRect(tx, ty, tw, th);
+      ctx.beginPath(); rect(ctx, tx, ty, tw, th, c.id + seedF + 5, 0.3); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = `600 ${fs}px ${UI}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`x${c.hops}`, tx + tw / 2, ty + th / 2 + 1);
+    }
   }
 
   private cursor(p: Pt, seedF: number, now: number) {
@@ -425,7 +459,7 @@ export class View {
       const at = this.toScreen(f.x, f.y), y = at.y - cs * 0.6 - age * cs * 1.2;
       const sc = age < 0.12 ? 0.6 + age * 3.3 : 1;
       ctx.save(); ctx.translate(at.x, y); ctx.scale(sc, sc); ctx.globalAlpha = Math.min(1, f.life * 2);
-      ctx.font = `800 ${Math.max(15, cs * (f.big ? 0.95 : 0.65))}px ${HAND}`;
+      ctx.font = `600 ${Math.max(15, cs * (f.big ? 0.9 : 0.62))}px ${UI}`;
       ctx.lineWidth = 5; ctx.strokeStyle = '#fffdf6'; ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.color; ctx.fillText(f.text, 0, 0);
       ctx.restore();

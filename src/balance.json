@@ -15,11 +15,10 @@
   "cutCost": 1
  },
  "roadster": {
-  "riders": 3,
+  "riders": 2,
   "perLevel": 1,
   "hops": 3,
-  "flySpeed": 9,
-  "saves": 3
+  "flySpeed": 9
  },
  "riders": {
   "onMap": 6,
@@ -866,11 +865,11 @@
    "name": "Mexico City 1",
    "gag": "Mexico City. The beetles have no reverse gear and no regrets.",
    "seed": 95035,
-   "target": 12,
+   "target": 10,
    "timeLimit": 300,
    "stars": [
-    4,
-    8
+    3,
+    6
    ],
    "home": [
     0,
@@ -920,30 +919,6 @@
       12
      ],
      "dir": 3
-    },
-    {
-     "kind": "beetle",
-     "at": [
-      11,
-      15
-     ],
-     "dir": 0
-    },
-    {
-     "kind": "beetle",
-     "at": [
-      26,
-      18
-     ],
-     "dir": 2
-    },
-    {
-     "kind": "beetle",
-     "at": [
-      10,
-      7
-     ],
-     "dir": 0
     }
    ]
   },
@@ -1013,22 +988,6 @@
      "at": [
       11,
       15
-     ],
-     "dir": 0
-    },
-    {
-     "kind": "beetle",
-     "at": [
-      26,
-      18
-     ],
-     "dir": 2
-    },
-    {
-     "kind": "beetle",
-     "at": [
-      10,
-      7
      ],
      "dir": 0
     }
@@ -1137,11 +1096,11 @@
    "name": "Mexico City 4",
    "gag": "I start in the plaza. Everybody drives through the plaza.",
    "seed": 118792,
-   "target": 13,
+   "target": 12,
    "timeLimit": 300,
    "stars": [
     4,
-    9
+    8
    ],
    "home": [
     11,
@@ -1191,14 +1150,6 @@
       12
      ],
      "dir": 2
-    },
-    {
-     "kind": "beetle",
-     "at": [
-      5,
-      6
-     ],
-     "dir": 1
     },
     {
      "kind": "beetle",
@@ -1641,7 +1592,7 @@
    "steals": false
   },
   "beetle": {
-   "speed": 3.0,
+   "speed": 2.7,
    "hit": 0.75,
    "steals": true
   },
