@@ -69,6 +69,24 @@ export class Audio {
     if (on) void this.ctx.suspend(); else void this.ctx.resume();
   }
 
+  /** A note of the chord playing right now: k = 0 root, 1 third, 2 fifth, then the same an octave up, and so on. */
+  chordNote(k: number, octave = 1): number {
+    const song = this.song;
+    if (!song) return midi(60 + 12 * (octave - 1) + [0, 4, 7][k % 3] + 12 * Math.floor(k / 3));
+    const chord = song.chords[Math.floor(this.step / 16) % song.chords.length];
+    return midi(song.root + 12 * (octave - 1) + chord[0] + [0, chord[1], chord[2]][k % 3] + 12 * Math.floor(k / 3));
+  }
+
+  /** Builds the rising arc of effects from the song's own key, so rewards never sound sour. */
+  private keyNote(deg: number, octave = 1): number {
+    const song = this.song, root = song ? song.root : 60, scale = song ? song.scale : [0, 2, 4, 5, 7, 9, 11];
+    return midi(root + 12 * octave + scale[deg % scale.length] + 12 * Math.floor(deg / scale.length));
+  }
+
+  /** Planning: drop the lead and stabs so the street gets quiet. Tension: a low pad when the old cabs are close. */
+  thin = false;
+  tension = false;
+
   /** A frequency for a rider's voice: a tone of the chord playing at that moment, in a speaking range. */
   voiceTone(k: number, step: number): number {
     const song = this.song;
@@ -132,7 +150,7 @@ export class Audio {
       return f;
     });
     amp.connect(out).connect(this.sfxBus);
-    out.gain.value = 1.4 * vol;
+    out.gain.value = 0.9 * vol;
     amp.gain.setValueAtTime(0.0001, t0);
     let t = t0;
     const vowel = (v: Vowel, dur: number, p0: number, p1: number, to?: Vowel) => {
@@ -167,13 +185,13 @@ export class Audio {
 
   click() { this.play((t, b) => this.tone(t, 900, 0.04, 'square', 0.12, b, 600)); }
   select() { this.play((t, b) => { this.tone(t, 660, 0.07, 'square', 0.13, b, 990, 3000); this.tone(t + 0.07, 1320, 0.09, 'triangle', 0.12, b); }); }
-  flag(n: number) { this.play((t, b) => { const f = midi(72 + [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, n)]); this.tone(t, f, 0.12, 'triangle', 0.2, b); this.noise(t, 0.03, 0.12, b, 'highpass', 5000); }); }
+  flag(n: number) { this.play((t, b) => { const f = this.keyNote(Math.min(9, n)); this.tone(t, f, 0.12, 'triangle', 0.2, b); this.noise(t, 0.03, 0.12, b, 'highpass', 5000); }); }
   go() { this.play((t, b) => { this.tone(t, 520, 0.08, 'square', 0.1, b, 780, 2500); this.tone(t + 0.08, 780, 0.12, 'square', 0.1, b, 1040, 2500); }); }
   undo() { this.play((t, b) => this.tone(t, 500, 0.09, 'triangle', 0.15, b, 300)); }
   capture(cells: number, riders: number) {
     this.play((t, b) => {
-      const notes = riders ? [0, 4, 7, 12, 16] : [0, 4, 7];
-      notes.forEach((n, k) => this.tone(t + k * 0.06, midi(67 + n), 0.22, 'square', 0.1, b, undefined, 3500));
+      const notes = riders ? [0, 1, 2, 3, 4] : [0, 1, 2];
+      notes.forEach((n, k) => this.tone(t + k * 0.06, this.chordNote(n, 2), 0.22, 'square', 0.1, b, undefined, 3500));
       this.noise(t, 0.25 + Math.min(0.4, cells / 300), 0.12, b, 'bandpass', 2500, 0.6);
     });
   }
@@ -196,14 +214,14 @@ export class Audio {
   /** take-off: a rising whoosh and a little engine chirp */
   fly() { this.play((t, b) => { this.noise(t, 0.5, 0.3, b, 'bandpass', 900, 1.2); this.tone(t, 220, 0.45, 'sawtooth', 0.08, b, 880, 2000); this.tone(t + 0.3, 660, 0.15, 'triangle', 0.12, b, 990); }); }
   /** the Roadster turns up: a short fanfare */
-  roadster() { this.play((t, b) => [0, 4, 7, 12, 16].forEach((n, k) => this.tone(t + k * 0.07, midi(72 + n), k === 4 ? 0.4 : 0.1, 'square', 0.09, b, undefined, 3500))); }
+  roadster() { this.play((t, b) => [0, 1, 2, 3, 4].forEach((n, k) => this.tone(t + k * 0.07, this.chordNote(n, 2), k === 4 ? 0.4 : 0.1, 'square', 0.09, b, undefined, 3500))); }
   pop() { this.play((t, b) => { this.tone(t, 300, 0.12, 'sine', 0.3, b, 1200); this.tone(t + 0.1, midi(84), 0.2, 'triangle', 0.15, b); }); }
   stolen() { this.play((t, b) => { this.tone(t, midi(64), 0.1, 'square', 0.07, b, undefined, 1500); this.tone(t + 0.1, midi(59), 0.18, 'square', 0.07, b, undefined, 1500); }); }
   polite() { this.play((t, b) => [0, 0.12].forEach((k, i) => this.tone(t + k, midi(79 - i * 5), 0.16, 'sine', 0.15, b))); }
   claim() { this.play((t, b) => [0, 0.14, 0.28].forEach((k, i) => this.tone(t + k, midi(62 - i * 3), 0.2, 'square', 0.09, b, undefined, 1600))); }
-  win() { this.play((t, b) => [0, 4, 7, 12, 7, 12, 16, 19].forEach((n, k) => this.tone(t + k * 0.1, midi(67 + n), k === 7 ? 0.6 : 0.16, 'square', 0.12, b, undefined, 4000))); }
+  win() { this.play((t, b) => [0, 1, 2, 3, 2, 3, 4, 5].forEach((n, k) => this.tone(t + k * 0.1, this.chordNote(n, 2), k === 7 ? 0.6 : 0.16, 'square', 0.12, b, undefined, 4000))); }
   lose() { this.play((t, b) => [0, -1, -3, -5].forEach((n, k) => this.tone(t + k * 0.22, midi(62 + n), k === 3 ? 0.8 : 0.2, 'sawtooth', 0.1, b, undefined, 1400))); }
-  star(n: number) { this.play((t, b) => this.tone(t, midi(76 + n * 4), 0.25, 'triangle', 0.2, b)); }
+  star(n: number) { this.play((t, b) => this.tone(t, this.chordNote(2 + n, 2), 0.25, 'triangle', 0.2, b)); }
 
   // ---------- music: a tiny step sequencer ----------
 
@@ -239,6 +257,12 @@ export class Audio {
     const b = this.musicBus, i = step % 16, bar = Math.floor(step / 16);
     const chord = s.chords[bar % s.chords.length];
     const at = (p: string) => p[i] === 'x' || p[i] === 'X';
+    const loop = Math.floor(bar / 4) % 4, last = bar % 16 === 15;
+    // every fourth time round: a snare fill into the top
+    if (last && i >= 12) { this.noise(t, 0.08, 0.22 + (i - 12) * 0.04, b, 'highpass', 1800); }
+    if (s.perc && at(s.perc.pattern)) this.perc(s.perc.voice, t, b);
+    if (this.tension && i === 0) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root - 12 + chord[0] + n), sd * 15, 'sawtooth', 0.035, b, undefined, 600);
+    if (this.tension && i % 2 === 1) this.noise(t, 0.03, 0.06, b, 'highpass', 9000);
     if (at(s.kick)) { this.tone(t, 150, 0.22, 'sine', s.kick[i] === 'X' ? 0.9 : 0.7, b, 42); }
     if (at(s.snare)) { this.noise(t, 0.14, 0.32, b, 'highpass', 1600); this.tone(t, 190, 0.08, 'triangle', 0.25, b, 140); }
     if (at(s.hat)) this.noise(t, s.hat[i] === 'X' ? 0.12 : 0.04, 0.12, b, 'highpass', 7500);
@@ -250,15 +274,27 @@ export class Audio {
       const n = s.root - 24 + chord[0] + [0, chord[1], chord[2], 12, 10][Number(bn)];
       this.tone(t, midi(n), sd * len * 0.95, s.bassWave, 0.32, b, undefined, 700);
     }
-    if (at(s.stab)) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root + chord[0] + n), sd * 1.6, 'triangle', 0.07, b, undefined, 2200);
+    if (!this.thin && at(s.stab)) for (const n of [0, chord[1], chord[2]]) this.tone(t, midi(s.root + chord[0] + n), sd * 1.6, 'triangle', 0.07, b, undefined, 2200);
     const lead = s.lead[(bar % (s.lead.length / 16 | 0)) * 16 + i] ?? '.';
-    if (lead !== '.' && lead !== '-') {
+    // the third time round the lead goes up an octave; the fourth it rests for two bars
+    if (!this.thin && lead !== '.' && lead !== '-' && !(loop === 3 && bar % 4 < 2)) {
       let len = 1;
       const li = (bar % (s.lead.length / 16 | 0)) * 16 + i;
       while (s.lead[li + len] === '-') len++;
       const deg = parseInt(lead, 36);
-      const n = s.root + 12 + s.scale[deg % s.scale.length] + 12 * Math.floor(deg / s.scale.length);
+      const n = s.root + 12 + s.scale[deg % s.scale.length] + 12 * Math.floor(deg / s.scale.length) + (loop === 2 ? 12 : 0);
       this.leadNote(s, t, midi(n), sd * len);
+    }
+  }
+
+  /** Each city's own little percussion voice. */
+  private perc(v: string, t: number, b: AudioNode) {
+    switch (v) {
+      case 'cowbell': this.tone(t, 560, 0.12, 'square', 0.05, b, undefined, 2600); this.tone(t, 845, 0.12, 'square', 0.05, b, undefined, 2600); break;
+      case 'wood': this.tone(t, 1100, 0.05, 'sine', 0.22, b, 900); this.noise(t, 0.02, 0.1, b, 'bandpass', 2200, 3); break;
+      case 'bell': this.tone(t, 1318, 0.7, 'sine', 0.06, b); this.tone(t, 1318 * 2.76, 0.4, 'sine', 0.025, b); break;
+      case 'clave': this.tone(t, 2500, 0.04, 'sine', 0.16, b); break;
+      case 'taiko': this.tone(t, 120, 0.35, 'sine', 0.5, b, 55); this.noise(t, 0.1, 0.18, b, 'lowpass', 400); break;
     }
   }
 
@@ -268,6 +304,7 @@ export class Audio {
       case 'pluck': this.tone(t, f, Math.min(0.35, dur), 'triangle', 0.16, b); this.tone(t, f * 2, 0.08, 'sine', 0.06, b); break;
       case 'brass': this.tone(t, f, dur * 0.9, 'sawtooth', 0.09, b, undefined, 1800); break;
       case 'chip': this.tone(t, f, dur * 0.8, 'square', 0.07, b, undefined, 5000); break;
+      case 'reed': this.tone(t, f, dur * 0.9, 'square', 0.05, b, undefined, 2200); this.tone(t, f * 1.006, dur * 0.9, 'sawtooth', 0.04, b, undefined, 2200); break;
       case 'whistle': this.tone(t, f * 2, dur * 0.9, 'sine', 0.1, b); break;
       default: this.tone(t, f, dur * 0.9, 'triangle', 0.14, b);
     }

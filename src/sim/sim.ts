@@ -21,6 +21,8 @@ export interface Cab {
   battery: number; trail: number[]; limp: boolean; immune: number; cell: number;
   /** the silver bonus car: hops left to fly straight over buildings, and whether it is in the air */
   roadster: boolean; hops: number; air: boolean;
+  /** while I am still planning, a Roadster waits on the ground instead of taking off */
+  hold: boolean;
 }
 export interface Rival {
   id: number; kind: Kind; x: number; y: number; nx: number; ny: number; t: number;
@@ -91,7 +93,7 @@ const towards = (a: number[], b: number[]) => (b[0] > a[0] ? 0 : b[0] < a[0] ? 2
 function addCab(s: State, x: number, y: number): Cab {
   const c: Cab = {
     id: s.nextId++, x, y, heading: -Math.PI / 2, path: [], battery: B.cab.battery,
-    trail: [], limp: false, immune: 0, cell: Math.floor(y) * s.w + Math.floor(x), roadster: false, hops: 0, air: false,
+    trail: [], limp: false, immune: 0, cell: Math.floor(y) * s.w + Math.floor(x), roadster: false, hops: 0, air: false, hold: false,
   };
   s.cabs.push(c);
   return c;
@@ -134,7 +136,41 @@ export function command(s: State, cabId: number, pts: Pt[]) {
   if (!c || s.phase !== 'play') return;
   if (c.air) return; // no new orders mid-air; it lands first
   const roofs = pts.map((p) => !!s.map.blocked[Math.floor(p.y) * s.w + Math.floor(p.x)]);
-  c.path = plan(s, { x: c.x, y: c.y }, c.cell, pts.map((p) => streetNear(s, p.x, p.y)), c.roadster && !c.limp ? c.hops : 0, roofs);
+  const flying = c.roadster && !c.limp ? c.hops : 0;
+  // a hop goes over the roof: carry on along the line I tapped until it leaves the block, and land there
+  let prev: Pt = { x: c.x, y: c.y };
+  const goals = pts.map((p, n) => {
+    let q = p;
+    if (roofs[n] && flying) {
+      const dx = p.x - prev.x, dy = p.y - prev.y, d = Math.hypot(dx, dy) || 1;
+      for (let k = 0; k < 40; k++) {
+        const x = p.x + (dx / d) * k * 0.25, y = p.y + (dy / d) * k * 0.25;
+        if (x < 0 || y < 0 || x >= s.w || y >= s.h) break;
+        if (!s.map.blocked[Math.floor(y) * s.w + Math.floor(x)]) { q = { x, y }; break; }
+      }
+    }
+    const g = streetNear(s, q.x, q.y);
+    prev = center(s, g);
+    return g;
+  });
+  c.path = plan(s, { x: c.x, y: c.y }, c.cell, goals, flying, roofs);
+}
+
+/** The route a command would give, without giving it (for drawing hints). */
+export function preview(s: State, cabId: number, pts: Pt[]): Waypoint[] {
+  const c = s.cabs.find((k) => k.id === cabId);
+  if (!c) return [];
+  const keep = c.path;
+  command(s, cabId, pts);
+  const out = c.path.map((w) => ({ ...w }));
+  c.path = keep;
+  return out;
+}
+
+/** Planning in progress: a held Roadster drives its street legs but waits before a hop until I let it go. */
+export function hold(s: State, cabId: number, on: boolean) {
+  const c = s.cabs.find((k) => k.id === cabId);
+  if (c) c.hold = on;
 }
 
 /** Snaps a board point to the street cell a command would use (for drawing flags where they'll land). */
@@ -196,7 +232,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function stepCab(s: State, c: Cab) {
   c.immune = Math.max(0, c.immune - DT);
-  if (c.path.length) {
+  // while still planning, a Roadster waits at the take-off point (battery rules still apply)
+  if (c.path.length && !(c.path[0].fly && !c.air && c.hold)) {
     const t = c.path[0], dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy);
     if (t.fly && !c.air) {
       c.air = true;
@@ -208,7 +245,7 @@ function stepCab(s: State, c: Cab) {
       c.x = t.x; c.y = t.y; c.path.shift();
       if (t.fly) {
         c.air = false;
-        if (c.limp && !c.path.length) c.path = plan(s, t, Math.floor(t.y) * s.w + Math.floor(t.x), [nearest(s.w, s.h, Math.floor(t.y) * s.w + Math.floor(t.x), (i) => !!s.owned[i] && !s.map.blocked[i])]);
+        if (!c.path.length && !s.owned[Math.floor(t.y) * s.w + Math.floor(t.x)]) c.path = plan(s, t, Math.floor(t.y) * s.w + Math.floor(t.x), [nearest(s.w, s.h, Math.floor(t.y) * s.w + Math.floor(t.x), (i) => !!s.owned[i] && !s.map.blocked[i])]);
       }
       if (t.flag) s.events.push({ type: 'flag', cab: c.id, x: t.x, y: t.y });
     } else {

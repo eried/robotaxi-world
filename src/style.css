@@ -6,7 +6,7 @@
   --gold: #f2bd56;
   --teal: #2bb6a6;
   --red: #e2453a;
-  --hand: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Comic Neue", cursive;
+  --hand: "Patrick Hand", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Comic Neue", cursive;
   --body: system-ui, "Segoe UI", Roboto, sans-serif;
   --ui: "Fredoka Variable", "Fredoka", system-ui, sans-serif;
 }
@@ -62,16 +62,16 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .card::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough); pointer-events: none; }
 .card::after { content: ""; position: absolute; top: -12px; left: 50%; width: 110px; height: 26px; transform: translateX(-50%) rotate(2deg); background: rgba(242,189,86,.7); }
 @keyframes drop { from { transform: translateY(-30px) rotate(-3deg); opacity: 0; } }
-.card small { font: 800 14px var(--body); letter-spacing: .08em; text-transform: uppercase; color: #8a6a2c; }
+.card small { font: 600 14px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: #8a6a2c; }
 .card h1 { font: 800 clamp(30px, 7vw, 46px)/1.05 var(--ui); margin: 0; }
 .card h2 { font: 800 22px var(--ui); margin: 0; }
-.card p { margin: 0; font-size: 17px; line-height: 1.45; }
-.card .gag { font: 700 20px/1.35 var(--hand); }
+.card p { margin: 0; font: 400 17px/1.45 var(--ui); }
+.card .gag { font: 400 23px/1.3 var(--hand); }
 .card .row { display: flex; flex-wrap: wrap; gap: 12px; }
 .card .row .btn { flex: 1 1 auto; }
 .card .fine { font-size: 13px; color: #7a7484; }
 .rules { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--paper2); }
-.rule { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 15px; line-height: 1.35; }
+.rule { font-family: var(--ui); display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 15px; line-height: 1.35; }
 .rule b { font-family: var(--ui); font-weight: 600; }
 .stars { font: 900 46px var(--body); letter-spacing: 8px; color: #d8cfb8; }
 .stars span { display: inline-block; }
@@ -85,10 +85,10 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .title h1 { font: 800 clamp(48px, 12vw, 96px)/.95 var(--ui); margin: 0; color: var(--ink); transform: rotate(-2deg); }
 .title__cars { position: absolute; right: -40px; top: -34px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
 @media (max-width: 620px) { .title__cars { display: none; } }
-.title .tag { font: 700 22px var(--hand); margin: 0; }
+.title .tag { font: 400 26px var(--hand); margin: 0; }
 .title .row { display: flex; gap: 12px; flex-wrap: wrap; }
 .title .btn { font-size: 24px; padding: 14px 30px; }
-.title .fine { font-size: 13px; color: #6d6878; }
+.title .fine { font: 400 13px var(--ui); color: #6d6878; }
 
 /* world tour */
 .tour { width: 100%; max-width: 1180px; display: flex; flex-direction: column; gap: 16px; }
@@ -100,7 +100,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .city:nth-child(odd) { transform: rotate(-.8deg); }
 .city:nth-child(even) { transform: rotate(.7deg); }
 .city h2 { font: 800 22px var(--ui); margin: 0; }
-.city p { margin: 0; font-size: 14px; line-height: 1.35; color: #5d5868; }
+.city p { margin: 0; font: 400 14px var(--ui); line-height: 1.35; color: #5d5868; }
 .city__icon { display: flex; gap: 6px; }
 .city__levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .lvl { font: 800 16px var(--ui); background: var(--gold); padding: 6px 4px; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 0; }

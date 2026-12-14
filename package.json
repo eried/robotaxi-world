@@ -21,6 +21,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource-variable/fredoka": "^5.3.1"
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1"
   }
 }

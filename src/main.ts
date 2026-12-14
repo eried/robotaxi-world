@@ -1,5 +1,6 @@
 // The browser side: screens, input, sound and the frame loop. The rules live in sim/, untouched by any of this.
 import '@fontsource-variable/fredoka/wght.css';
+import '@fontsource/patrick-hand/400.css';
 import './style.css';
 import B from './balance.json';
 import { audio, type Word } from './audio/audio';
@@ -7,7 +8,7 @@ import { CALL_WORDS, cutLine, NAMES, politeLine, RESULT, RULES, stolenLine, towe
 import { load, store } from './save';
 import { act, suggest, type Mind } from './sim/bots';
 import type { CityId } from './sim/map';
-import { command, DT, impatience, newGame, rivalPos, snap, starsFor, step, type Kind, type Level, type State } from './sim/sim';
+import { command, hold, preview, DT, impatience, newGame, rivalPos, snap, starsFor, step, type Kind, type Level, type State } from './sim/sim';
 import type { Pt } from './sim/path';
 import { View, type UiState } from './render/view';
 
@@ -71,7 +72,7 @@ function show(html: string, dim = true) {
   screen.innerHTML = html;
   screen.classList.toggle('is-dim', dim && html !== '');
   if (!keyed) return;
-  const first = screen.querySelector<HTMLElement>('[autofocus]') ?? screen.querySelector<HTMLElement>('button:not([disabled])');
+  const first = screen.querySelector<HTMLElement>('button:not([disabled]):not(#back)');
   first?.focus({ preventScroll: true });
 }
 function on(sel: string, fn: () => void) {
@@ -88,7 +89,7 @@ function titleScreen() {
     <h1>Cybercab<br>Turf</h1>
     <div class="tag">Loop the block. The block is mine.</div>
     <div class="row">
-      <button class="btn" id="play" autofocus>Play</button>
+      <button class="btn" id="play">Play</button>
       <button class="btn btn--plain" id="credits">Credits</button>
     </div>
     <div class="fine">Fan-made concept. Not affiliated with Tesla.</div>
@@ -143,7 +144,7 @@ function cardScreen(i: number) {
     <div class="rules">${kinds.map((k) => `<div class="rule"><span data-icon="${k}"></span><div><b>${NAMES[k]}.</b> ${RULES[k]}</div></div>`).join('')}</div>
     ${first ? '<p>Tap a Cybercab, then tap the street to drop flags. Get back to the gold and the loop is mine, riders included. Old cabs that touch my trail cut it.</p>' : ''}
     <p><b>First to ${level.target} riders wins.</b> Riders who wait too long walk off, and that counts for the old cabs. So does every cut.</p>
-    <div class="row"><button class="btn" id="drive" autofocus>Drive</button><button class="btn btn--plain" id="levels">Levels</button></div>
+    <div class="row"><button class="btn" id="drive">Drive</button><button class="btn btn--plain" id="levels">Levels</button></div>
   </div>`);
   screen.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => el.appendChild(View.icon(el.dataset.icon as Kind, 44, 5)));
   on('#drive', () => { mode = 'play'; show(''); hud.hidden = false; dock.hidden = false; refreshDock(); });
@@ -156,7 +157,7 @@ function pauseScreen() {
   show(`<div class="card">
     <small>Paused</small>
     <h1>${level.name}</h1>
-    <div class="row"><button class="btn" id="resume" autofocus>Resume</button><button class="btn btn--plain" id="restart">Restart</button><button class="btn btn--plain" id="levels">Levels</button></div>
+    <div class="row"><button class="btn" id="resume">Resume</button><button class="btn btn--plain" id="restart">Restart</button><button class="btn btn--plain" id="levels">Levels</button></div>
     <div class="row"><button class="btn btn--small" id="music">Music: ${audio.music ? 'on' : 'off'}</button><button class="btn btn--small" id="sound">Sound: ${audio.sound ? 'on' : 'off'}</button></div>
   </div>`);
   on('#resume', () => { mode = 'play'; show(''); });
@@ -179,8 +180,8 @@ function resultScreen() {
     <p>I served ${s.served}. The old cabs got ${s.stolen}: ${s.taken} picked up, ${s.walked} walked off waiting, ${s.cutLost} from cut trails.</p>
     <p>${won && stars < 3 ? `Three stars if they get ${level.stars[0]} or fewer.` : ''}</p>
     <div class="row">
-      ${next >= 0 ? '<button class="btn" id="next" autofocus>Next</button>' : ''}
-      <button class="btn ${next >= 0 ? 'btn--plain' : ''}" id="retry" ${next >= 0 ? '' : 'autofocus'}>Retry</button>
+      ${next >= 0 ? '<button class="btn" id="next">Next</button>' : ''}
+      <button class="btn ${next >= 0 ? 'btn--plain' : ''}" id="retry">Retry</button>
       <button class="btn btn--plain" id="levels">Levels</button>
     </div>
   </div>`);
@@ -197,12 +198,12 @@ function creditsScreen() {
     <h1>Who did what</h1>
     <ul>
       <li>Game, art, music and voices made for this game in code. No samples, no images.</li>
-      <li>Fredoka font by Milena Brandão and Hafontia, SIL Open Font License.</li>
+      <li>Fredoka font by Milena Brandão and Hafontia, and Patrick Hand by Patrick Wagesreiter, both SIL Open Font License.</li>
       <li>Code by Erwin Ried, with help from Claude.</li>
       <li>Cars are my own doodles. No logos, no real taxi companies.</li>
     </ul>
     <p class="fine">Fan-made concept. Not affiliated with Tesla. Cybercab is a name I borrowed for a joke.</p>
-    <div class="row"><button class="btn" id="back" autofocus>Back</button></div>
+    <div class="row"><button class="btn" id="back">Back</button></div>
   </div>`);
   on('#back', titleScreen);
 }
@@ -240,6 +241,7 @@ function select(id: number) {
   if (ui.selected === id) return finish();
   if (ui.selected >= 0) finish(false);
   ui.selected = id; ui.slow = true; flags = []; idle = 0;
+  hold(s, id, true);
   if (ui.hint) ui.hint.pulse = false;
   audio.select();
   refreshDock();
@@ -248,6 +250,7 @@ function select(id: number) {
 function finish(sound = true) {
   if (ui.selected < 0) return;
   if (sound && flags.length) audio.go();
+  hold(s, ui.selected, false);
   ui.selected = -1; ui.slow = false; flags = [];
   refreshDock();
 }
@@ -313,7 +316,7 @@ function refreshDock() {
   undoBtn.hidden = !sel || !flags.length;
   statusEl.classList.toggle('is-slow', sel);
   const narrow = innerWidth < 620;
-  statusEl.textContent = !sel ? 'Tap a Cybercab.'
+  statusEl.textContent = !sel ? (ui.hint?.pulse ? 'Tap the glowing cab.' : 'Tap a Cybercab.')
     : !flags.length && s.cabs.find((c) => c.id === ui.selected)?.roadster && (s.cabs.find((c) => c.id === ui.selected)?.hops ?? 0) > 0
       ? (narrow ? 'Street, or a roof to hop.' : 'Roadster. Tap the street, or a roof to hop over it.')
     : !flags.length ? (narrow ? 'Slow mo. Tap the street.' : 'Slow motion. Tap the street to drop a flag.')
@@ -343,7 +346,7 @@ function events() {
         if (e.riders.length) view.float(e.x, e.y, `+${e.riders.length}`, '#1d8f78', true);
         e.riders.forEach((cell, k) => {
           const x = (cell % s.w) + 0.5, y = Math.floor(cell / s.w) + 0.5;
-          if (!attract) audio.say('yay', 300 + k * 40, audio.now + 0.15 + k * 0.12);
+          if (!attract) audio.say('yay', audio.chordNote(k, 1), audio.now + 0.15 + k * 0.12, 0.8);
           setTimeout(() => view.float(x, y, 'yay!', '#d9467a'), 120 * k);
         });
         break;
@@ -372,7 +375,7 @@ function events() {
         if (!attract) audio.roadster();
         break;
       case 'fly':
-        view.float(e.x, e.y, e.hops ? `Hop! ${e.hops} left` : 'Last hop!', '#4f7fae');
+        view.float(e.x + view.up.x * 1.2, e.y + view.up.y * 1.2, e.hops ? `Hop! ${e.hops} left` : 'Last hop!', '#4f7fae');
         if (!attract) audio.fly();
         break;
       case 'flag':
@@ -453,7 +456,7 @@ function cursorMove(dx: number, dy: number) {
 
 addEventListener('keydown', (ev) => {
   audio.unlock();
-  if (!keyed && ev.isTrusted) { keyed = true; if (mode !== 'play') (screen.querySelector<HTMLElement>('[autofocus]') ?? screen.querySelector<HTMLElement>('button:not([disabled])'))?.focus(); }
+  if (!keyed && ev.isTrusted) { keyed = true; if (mode !== 'play') screen.querySelector<HTMLElement>('button:not([disabled]):not(#back)')?.focus(); }
   const k = ev.key;
   if (mode === 'play') {
     const move: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
@@ -529,9 +532,15 @@ function frame(now: number) {
   if (ui.hint && mode === 'play' && (hintClock -= real) <= 0) { // refresh the suggested first loop every few seconds
     hintClock = 3;
     const c = s.cabs.find((k) => k.id === ui.hint!.cab) ?? s.cabs[0];
-    if (c) { ui.hint.cab = c.id; ui.hint.pts = (!c.path.length && s.owned[c.cell] && suggest(s, c.id, { rng: 5 })) || []; }
+    if (c) {
+      ui.hint.cab = c.id;
+      const pts = !c.path.length && s.owned[c.cell] ? suggest(s, c.id, { rng: 5 }) : null;
+      ui.hint.pts = pts ? preview(s, c.id, pts) : [];
+    }
   }
-  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.6 : 1);
+  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.75 : 1);
+  audio.thin = ui.slow && mode === 'play';
+  audio.tension = !attract && mode === 'play' && s.phase === 'play' && s.stolen >= s.level.target - 3;
   goBtn.style.setProperty('--t', String(Math.min(1, idle / IDLE_GO)));
   if (statusHold > 0 && (statusHold -= real) <= 0) refreshDock();
   ctx.clearRect(0, 0, innerWidth, innerHeight);
@@ -551,6 +560,7 @@ window.__game = {
 resize();
 // canvas text only uses a web font once it has loaded, so ask for it before the first frame
 void document.fonts?.load('600 20px "Fredoka Variable"');
+void document.fonts?.load('400 20px "Patrick Hand"');
 $('loading').remove();
 titleScreen();
 requestAnimationFrame(frame);

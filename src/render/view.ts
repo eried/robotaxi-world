@@ -19,7 +19,7 @@ export interface UiState {
   /** rider id → [start time, word] for the little call animation */
   calls: Map<number, { t: number; word: string }>;
   /** first-level help: a cab to pulse and a faint loop to copy */
-  hint: { cab: number; pts: Pt[]; pulse: boolean } | null;
+  hint: { cab: number; pts: (Pt & { flag?: boolean })[]; pulse: boolean } | null;
 }
 
 const BOIL = 0.22; // seconds per wobble frame
@@ -198,7 +198,7 @@ export class View {
         ctx.beginPath(); ctx.moveTo(c.x * cs, c.y * cs);
         for (const p of ui.hint.pts) ctx.lineTo(p.x * cs, p.y * cs);
         ctx.stroke(); ctx.setLineDash([]);
-        for (const p of ui.hint.pts) { ctx.beginPath(); circle(ctx, p.x * cs, p.y * cs, cs * 0.25, 5, 0.5); ctx.stroke(); }
+        for (const p of ui.hint.pts) if (p.flag) { ctx.beginPath(); circle(ctx, p.x * cs, p.y * cs, cs * 0.25, 5, 0.5); ctx.stroke(); }
         ctx.restore();
       }
     }
@@ -334,6 +334,14 @@ export class View {
     this.lift.set(c.id, lift);
     const bob = lift ? Math.sin(now * 8) * 0.06 * lift : 0;
     this.carAt(c.roadster ? 'roadster' : 'cab', x, y, c.heading, sc, c.id * 17 + seedF, { limp: c.limp, light: sel, lift: lift + bob });
+    if (c.limp) { // a little spiral of smoke: this one is hurt and going home
+      for (let k = 0; k < 2; k++) {
+        const t = (now * 0.8 + k * 0.5) % 1, sx = x + this.up.x * cs * (0.4 + t * 0.8), sy = y + this.up.y * cs * (0.4 + t * 0.8);
+        ctx.globalAlpha = 1 - t; ctx.fillStyle = '#8d8a93'; ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+        ctx.beginPath(); circle(ctx, sx, sy, cs * (0.12 + t * 0.2), k + seedF, 1); ctx.fill(); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   private riders(s: State, ui: UiState, seedF: number, now: number) {
@@ -362,8 +370,8 @@ export class View {
         ctx.fillStyle = '#e2453a'; ctx.fillText('!', p.x, y);
       }
       if (call && age >= 0 && age < 0.75) {
-        const k = Math.min(1, age / 0.08), fs = Math.max(12, rs * 0.42);
-        ctx.font = `800 ${fs}px ${HAND}`;
+        const k = Math.min(1, age / 0.08), fs = Math.max(14, rs * 0.5);
+        ctx.font = `400 ${fs}px ${HAND}`;
         const text = call.word, tw = ctx.measureText(text).width + fs * 0.7, th = fs * 1.35;
         const bx = Math.min(innerWidth - tw / 2 - 4, p.x + rs * 0.35), by = Math.max(this.oy + th / 2 + 2, p.y - rs * 1.25);
         ctx.save(); ctx.translate(bx, by); ctx.scale(k, k);
@@ -432,8 +440,8 @@ export class View {
     for (const u of this.bubbles) {
       const r = u.follow !== undefined ? s.rivals.find((k) => k.id === u.follow) : undefined;
       const at = r ? (() => { const p = rivalPos(r); return this.toScreen(p.x, p.y); })() : this.toScreen(u.x, u.y);
-      const fs = Math.max(13, Math.min(22, cs * 0.5));
-      ctx.font = `700 ${fs}px ${HAND}`;
+      const fs = Math.max(15, Math.min(26, cs * 0.58));
+      ctx.font = `400 ${fs}px ${HAND}`;
       const tw = ctx.measureText(u.text).width + fs * 1.2, th = fs * 1.6;
       const above = at.y - cs * 1.5;
       const x = Math.min(innerWidth - tw / 2 - 6, Math.max(tw / 2 + 6, at.x)), y = above - th / 2 < this.oy ? at.y + cs * 1.6 : above;

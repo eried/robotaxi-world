@@ -4,7 +4,7 @@ export const INK = '#2b2a35';
 /** Labels, numbers and anything the game itself says: rounded and tidy. */
 export const UI = '"Fredoka Variable", "Fredoka", system-ui, sans-serif';
 /** What people and cabs say: hand-lettered. */
-export const HAND = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Comic Neue", cursive';
+export const HAND = '"Patrick Hand", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Comic Neue", cursive';
 
 export function hash(a: number, b = 0, c = 0): number {
   let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 1274126177)) | 0;

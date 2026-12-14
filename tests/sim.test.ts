@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import B from '../src/balance.json';
 import { cityMap, CITY_IDS } from '../src/sim/map';
-import { command, DT, newGame, step, type Level, type RivalDef, type State } from '../src/sim/sim';
+import { command, hold, DT, newGame, step, type Level, type RivalDef, type State } from '../src/sim/sim';
 
 const LEVELS = B.levels as Level[];
 const NY1 = LEVELS[0];
@@ -184,6 +184,28 @@ describe('roadster', () => {
     expect(c.hops).toBe(B.roadster.hops - 1);
     expect(c.air).toBe(false);
     expect(s.map.blocked[c.cell]).toBe(0);
+  });
+
+  it('lands past the roof I tapped, not back on my side of it', () => {
+    const { s, c } = withRoadster();
+    c.x = 0.5; c.y = 3.5; c.cell = 3 * s.w; // on the street left of the block x 2..5, rows 2..4
+    command(s, c.id, [{ x: 3.5, y: 3.5 }]);
+    expect(c.path[0].fly).toBe(true);
+    expect(c.path[0].x).toBeGreaterThan(5);
+  });
+
+  it('waits on the ground while I am still planning, then hops when let go', () => {
+    const { s, c } = withRoadster();
+    hold(s, c.id, true);
+    command(s, c.id, [{ x: 10.5, y: 3.5 }]);
+    for (let i = 0; i < 60; i++) step(s);
+    expect(c.air).toBe(false);
+    expect(c.hops).toBe(B.roadster.hops);
+    command(s, c.id, [{ x: 10.5, y: 3.5 }, { x: 0.5, y: 12.5 }]); // more flags still go in
+    expect(c.path.filter((w) => w.flag)).toHaveLength(2);
+    hold(s, c.id, false);
+    step(s);
+    expect(c.air).toBe(true);
   });
 
   it('drives to street flags, drives once hops are gone, and plain Cybercabs never fly', () => {
