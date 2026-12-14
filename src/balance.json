@@ -1173,6 +1173,273 @@
    ]
   },
   {
+   "id": "oslo1",
+   "city": "oslo",
+   "name": "Oslo 1",
+   "gag": "The trams have run on these rails since before cars. They do not plan to stop now.",
+   "seed": 20251,
+   "target": 10,
+   "timeLimit": 300,
+   "stars": [
+    3,
+    6
+   ],
+   "home": [
+    0,
+    10,
+    8,
+    18
+   ],
+   "cabs": [
+    [
+     0,
+     13
+    ],
+    [
+     7,
+     17
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tram",
+     "route": [
+      [
+       0,
+       8
+      ],
+      [
+       31,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       15,
+       0
+      ],
+      [
+       15,
+       18
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oslo2",
+   "city": "oslo",
+   "name": "Oslo 2",
+   "gag": "A third line opened along the top. Nobody asked me.",
+   "seed": 20352,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    7
+   ],
+   "home": [
+    0,
+    10,
+    8,
+    18
+   ],
+   "cabs": [
+    [
+     0,
+     13
+    ],
+    [
+     7,
+     17
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tram",
+     "route": [
+      [
+       0,
+       8
+      ],
+      [
+       31,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       15,
+       0
+      ],
+      [
+       15,
+       18
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       0,
+       1
+      ],
+      [
+       31,
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oslo3",
+   "city": "oslo",
+   "name": "Oslo 3",
+   "gag": "The harbour line runs past the opera. So do I, with a loop.",
+   "seed": 20453,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    22,
+    10,
+    31,
+    16
+   ],
+   "cabs": [
+    [
+     22,
+     13
+    ],
+    [
+     30,
+     16
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tram",
+     "route": [
+      [
+       0,
+       8
+      ],
+      [
+       31,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       15,
+       0
+      ],
+      [
+       15,
+       18
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       0,
+       17
+      ],
+      [
+       31,
+       17
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "oslo4",
+   "city": "oslo",
+   "name": "Oslo 4",
+   "gag": "Three lines at once. The trams do not take turns, and neither do I.",
+   "seed": 20554,
+   "target": 12,
+   "timeLimit": 300,
+   "stars": [
+    4,
+    8
+   ],
+   "home": [
+    0,
+    10,
+    8,
+    18
+   ],
+   "cabs": [
+    [
+     0,
+     13
+    ],
+    [
+     7,
+     17
+    ]
+   ],
+   "rivals": [
+    {
+     "kind": "tram",
+     "route": [
+      [
+       0,
+       8
+      ],
+      [
+       31,
+       8
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       15,
+       0
+      ],
+      [
+       15,
+       18
+      ]
+     ]
+    },
+    {
+     "kind": "tram",
+     "route": [
+      [
+       22,
+       0
+      ],
+      [
+       22,
+       18
+      ]
+     ]
+    }
+   ]
+  },
+  {
    "id": "tokyo1",
    "city": "tokyo",
    "name": "Tokyo 1",
@@ -1653,6 +1920,11 @@
    "hit": 0.8,
    "bow": 1.0,
    "loseShare": 0.35,
+   "steals": true
+  },
+  "tram": {
+   "speed": 4.0,
+   "hit": 0.95,
    "steals": true
   }
  }

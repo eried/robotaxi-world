@@ -14,15 +14,16 @@ import type { Pt } from './sim/path';
 import { View, type UiState } from './render/view';
 
 const LEVELS = B.levels as unknown as Level[];
-const CITY_NAME: Record<CityId, string> = { ny: 'New York', bangkok: 'Bangkok', london: 'London', mexico: 'Mexico City', tokyo: 'Tokyo' };
+const CITY_NAME: Record<CityId, string> = { ny: 'New York', bangkok: 'Bangkok', london: 'London', mexico: 'Mexico City', oslo: 'Oslo', tokyo: 'Tokyo' };
 const CITY_BLURB: Record<CityId, string> = {
   ny: 'Yellow cabs. Right turns only, mostly.',
   bangkok: 'Tuk-tuks zigzag, and grab anyone waiting on a corner.',
   london: 'Black cabs know where I am. The red crosshair says which of me.',
   mexico: 'Beetles. Straight, then straight back. My turf is a wall.',
+  oslo: 'Trams on rails. They never steer and never stop for me.',
   tokyo: 'Sedans on a timetable. Very polite. Very persistent.',
 };
-const CITY_ORDER: CityId[] = ['ny', 'bangkok', 'london', 'mexico', 'tokyo'];
+const CITY_ORDER: CityId[] = ['ny', 'bangkok', 'london', 'mexico', 'oslo', 'tokyo'];
 const MAX_FLAGS = 8;
 const IDLE_GO = 3; // seconds without a tap before a planned route just goes
 

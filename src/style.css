@@ -98,7 +98,8 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .tour__head { display: flex; align-items: center; gap: 14px; }
 .tour__head h1 { position: relative; font: 800 36px var(--ui); margin: 0; background: var(--paper); padding: 2px 14px; box-shadow: 4px 5px 0 rgba(43,42,53,.7); }
 .tour__head h1::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough2); pointer-events: none; }
-.cities { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.cities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1500px) { .cities { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .city { position: relative; background: var(--paper); padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 5px 6px 0 rgba(43,42,53,.7); }
 .city::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough); pointer-events: none; }
 .city:nth-child(odd) { transform: rotate(-.8deg); }

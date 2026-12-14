@@ -6,7 +6,7 @@ import { findPath, nearest, smooth, type Pt } from './path';
 
 export const DT = 1 / B.tick;
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // E S W N: +1 is a right turn, +3 a left
-export const KINDS = ['yellow', 'black', 'tuktuk', 'beetle', 'sedan'] as const;
+export const KINDS = ['yellow', 'black', 'tuktuk', 'beetle', 'sedan', 'tram'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export interface RivalDef { kind: Kind; at?: number[]; dir?: number; count?: number; corner?: number[]; route?: number[][] }
@@ -79,7 +79,7 @@ export function newGame(level: Level, seed = level.seed): State {
     const route = d.route ?? [];
     const [x, y] = d.at ?? route[0];
     let dir = d.dir ?? 0;
-    if (d.kind === 'sedan') dir = towards(route[0], route[1 % route.length]);
+    if (d.kind === 'sedan' || d.kind === 'tram') dir = towards(route[0], route[1 % route.length]);
     s.rivals.push({
       id: s.nextId++, kind: d.kind, x, y, nx: x, ny: y, t: 1, dir, count: d.count ?? 0, wait: 0,
       corner: d.corner ?? [x, y], route, leg: 1 % Math.max(1, route.length), clean: true, stuck: false,
@@ -340,7 +340,7 @@ function capture(s: State, c: Cab) {
   for (const o of s.cabs) o.trail = o.trail.filter((i) => !owned[i]);
   // an old taxi caught inside new land is put back on the nearest free street, or it would sit there forever
   for (const r of s.rivals) {
-    if (!owned[r.y * s.w + r.x] && !owned[r.ny * s.w + r.nx]) continue;
+    if (r.kind === 'tram' || (!owned[r.y * s.w + r.x] && !owned[r.ny * s.w + r.nx])) continue;
     const to = nearest(s.w, s.h, r.y * s.w + r.x, (i) => !owned[i] && !s.map.blocked[i]);
     if (owned[to] || s.map.blocked[to]) continue;
     r.x = r.nx = to % s.w; r.y = r.ny = Math.floor(to / s.w); r.t = 1;
@@ -437,6 +437,17 @@ function decide(s: State, r: Rival, px: number, py: number) {
       go(s, r, [0, 2, 1, 3]);
       return;
     }
+    case 'tram': {
+      // rails: end to end and back, never steering, never stopping; my land is no wall to a tram
+      if (r.x === r.route[r.leg][0] && r.y === r.route[r.leg][1]) {
+        if (r.count === 0 && r.leg === r.route.length - 1) r.count = 1;
+        else if (r.count === 1 && r.leg === 0) r.count = 0;
+        r.leg += r.count === 0 ? 1 : -1;
+      }
+      r.dir = towards([r.x, r.y], r.route[r.leg]);
+      r.nx = r.x + DX[r.dir]; r.ny = r.y + DY[r.dir];
+      return;
+    }
     case 'sedan': {
       // a timetable: corner to corner, a bow at every corner, never a shortcut
       const goal = r.route[r.leg];
@@ -529,7 +540,9 @@ function hits(s: State) {
     const p = rivalPos(r);
     // old taxis pick up any rider they drive over (tuk-tuks are always full of tourists)
     // tuk-tuks only stop where they turn: a rider waiting on a crossing is theirs
-    const st = B.rivals[r.kind].steals, k = st && (st !== 'corners' || s.map.cross[occ]) ? s.riders.findIndex((q) => q.cell === occ) : -1;
+    // a tram's doors open on both sides: riders a lane either side of the rails get on too
+    const wide = r.kind === 'tram' ? (r.dir % 2 === 0 ? [occ, occ - s.w, occ + s.w] : [occ, occ - 1, occ + 1]) : [occ];
+    const st = B.rivals[r.kind].steals, k = st && (st !== 'corners' || s.map.cross[occ]) ? s.riders.findIndex((q) => wide.includes(q.cell)) : -1;
     if (k >= 0 && s.phase === 'play') {
       const q = s.riders[k];
       s.riders.splice(k, 1);

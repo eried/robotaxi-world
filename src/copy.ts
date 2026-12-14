@@ -2,15 +2,16 @@
 import type { Kind, LoseWhy } from './sim/sim';
 
 export const NAMES: Record<Kind, string> = {
-  yellow: 'Yellow cab', black: 'Black cab', tuktuk: 'Tuk-tuk', beetle: 'Beetle', sedan: 'Sedan',
+  yellow: 'Yellow cab', black: 'Black cab', tuktuk: 'Tuk-tuk', beetle: 'Beetle', sedan: 'Sedan', tram: 'Tram',
 };
 
 export const RULES: Record<Kind, string> = {
   yellow: 'Never turns left. Turns right every third crossing, or when something is in the way.',
   black: 'At each crossing, turns towards the nearest Cybercab outside my land. Inside my land I am invisible to it.',
-  tuktuk: 'Zigzags: right at one crossing, left at the next. Always full of tourists, so it never takes my riders.',
+  tuktuk: 'Zigzags: right at one crossing, left at the next. Grabs anyone waiting on a crossing.',
   beetle: 'Drives straight until something is in the way, then straight back.',
-  sedan: 'Drives its loop corner to corner and bows at every corner. A lap with no delay claims the block inside. My land in its way makes it wait.',
+  sedan: 'Drives its loop corner to corner and bows at every corner. A lap with no delay claims the block inside. My land in its way makes it wait, then go round.',
+  tram: 'Runs its rails end to end and back. Never steers, never stops, not even for my land. Anyone standing on the rails gets on.',
 };
 
 const CUT: Record<Kind, string[]> = {
@@ -19,6 +20,7 @@ const CUT: Record<Kind, string[]> = {
   tuktuk: ['Beep beep!', 'Tour? Very cheap!', 'Sorry, full of tourists!', 'Weeee!'],
   beetle: ['No reverse gear!', 'Straight ahead, always.', 'No brakes, no regrets.', 'Beep. Beep. Bonk.'],
   sedan: ['Sumimasen.', 'Exactly on time.', 'Please excuse me.', 'The schedule is the schedule.'],
+  tram: ['Ding ding.', 'Rails do not swerve.', 'Next stop: you.', 'I was here in 1894.'],
 };
 const STOLEN: Record<Kind, string[]> = {
   yellow: ['Cash only.', 'Get in.', 'Meter is running.'],
@@ -26,6 +28,7 @@ const STOLEN: Record<Kind, string[]> = {
   tuktuk: ['Full!'],
   beetle: ['Hop in, amigo.', 'Vámonos.'],
   sedan: ['Welcome aboard.', 'Doors open automatically.'],
+  tram: ['Tap your card.', 'Mind the gap.'],
 };
 const POLITE = ['After you.', 'I will wait.', 'Sumimasen...', 'No hurry.'];
 const WALKED = ['Forget it.', 'Too slow!', 'I will take a yellow one.', 'Walking is faster.'];

@@ -222,7 +222,9 @@ export class Audio {
     });
   }
   honk(kind: string) {
-    const base = { yellow: 392, black: 330, tuktuk: 620, beetle: 470, sedan: 523 }[kind] ?? 400;
+    const base = { yellow: 392, black: 330, tuktuk: 620, beetle: 470, sedan: 523, tram: 1046 }[kind] ?? 400;
+    // a tram rings its bell: two clear strikes, not a horn
+    if (kind === 'tram') return this.play((t, b) => [0, 0.16].forEach((k) => { this.tone(t + k, base, 0.5, 'sine', 0.16, b); this.tone(t + k, base * 2.76, 0.25, 'sine', 0.05, b); }));
     this.play((t, b) => {
       for (const k of kind === 'tuktuk' ? [0, 0.11, 0.22] : [0, 0.16]) {
         this.tone(t + k, base, 0.12, 'square', 0.09, b, undefined, 1800);
@@ -333,6 +335,7 @@ export class Audio {
       case 'wood': this.tone(t, 1100, 0.05, 'sine', 0.22, b, 900); this.noise(t, 0.02, 0.1, b, 'bandpass', 2200, 3); break;
       case 'bell': this.tone(t, 1318, 0.7, 'sine', 0.06, b); this.tone(t, 1318 * 2.76, 0.4, 'sine', 0.025, b); break;
       case 'clave': this.tone(t, 2500, 0.04, 'sine', 0.16, b); break;
+      case 'sleigh': for (let k = 0; k < 3; k++) this.noise(t + k * 0.025, 0.03, 0.05, b, 'bandpass', 7000, 4); break;
       case 'taiko': this.tone(t, 120, 0.35, 'sine', 0.5, b, 55); this.noise(t, 0.1, 0.18, b, 'lowpass', 400); break;
     }
   }

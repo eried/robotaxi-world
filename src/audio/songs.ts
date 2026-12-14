@@ -5,10 +5,10 @@ export interface Song {
   bpm: number; swing: number; root: number; scale: number[]; chords: number[][];
   kick: string; snare: string; hat: string; shaker?: string; bass: string; bassWave: OscillatorType; stab: string;
   lead: string; leadVoice: 'soft' | 'pluck' | 'brass' | 'chip' | 'whistle' | 'reed';
-  /** a city's own percussion: 16-step pattern and voice */
   /** loudness trim so every city sits at the same level */
   gain?: number;
-  perc?: { pattern: string; voice: 'cowbell' | 'wood' | 'bell' | 'clave' | 'taiko' };
+  /** a city's own percussion: 16-step pattern and voice */
+  perc?: { pattern: string; voice: 'cowbell' | 'wood' | 'bell' | 'clave' | 'taiko' | 'sleigh' };
 }
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
@@ -55,6 +55,14 @@ export const SONGS = {
     bass: '0..2..0.0..2..0.', bassWave: 'triangle', stab: '..x...x...x...x.',
     lead: '4.4.5.4.2...0...' + '1.1.2.1.6-------' + '4.4.5.4.7...6...' + '5.4.2.1.0-------', leadVoice: 'reed',
     perc: { pattern: 'x..x..x...x.x...', voice: 'clave' },
+  },
+  oslo: {
+    gain: 1.0,
+    bpm: 104, swing: 0.08, root: 62, scale: DORIAN, chords: [[0, 3, 7], [10, 4, 7], [5, 4, 7], [7, 3, 7]],
+    kick: 'x.......x.......', snare: '....x.......x...', hat: '..x...x...x...x.',
+    bass: '0...2...0...3.2.', bassWave: 'triangle', stab: '....x.......x...',
+    lead: '0.2.4---3.2.0...' + '6.4.2---1.2.4...' + '4.5.7---6.5.4.2.' + '3.2.1.2.0-------', leadVoice: 'soft',
+    perc: { pattern: 'x.x...x.x.x...x.', voice: 'sleigh' },
   },
   tokyo: {
     gain: 0.65,

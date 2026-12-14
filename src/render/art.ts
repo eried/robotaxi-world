@@ -108,6 +108,21 @@ export function car(c: Ctx, kind: Kind | 'cab' | 'roadster', cs: number, seed: n
       for (const y of [-W * 0.3, W * 0.3]) { c.beginPath(); c.arc(L * 0.44, y, cs * 0.05, 0, 7); c.fill(); }
       return;
     }
+    case 'tram': {
+      // a long blue city tram, white band, pantograph on the roof
+      const T = L * 1.7;
+      c.beginPath(); box(c, -T * 0.5, -W * 0.5, T, W, seed, 0.6);
+      c.fillStyle = '#3d6fa8'; c.fill(); outline(c, cs);
+      c.fillStyle = '#eef2f4';
+      c.beginPath(); box(c, -T * 0.46, -W * 0.16, T * 0.92, W * 0.32, seed + 1, 0.3); c.fill();
+      c.strokeStyle = 'rgba(43,42,53,.45)'; c.lineWidth = 1;
+      c.beginPath(); for (let k = 1; k < 5; k++) line(c, -T * 0.5 + k * T * 0.2, -W * 0.46, -T * 0.5 + k * T * 0.2, W * 0.46, seed + k, 0.3); c.stroke();
+      c.strokeStyle = INK; c.lineWidth = Math.max(1.2, cs * 0.05);
+      c.beginPath(); line(c, -T * 0.1, -W * 0.3, T * 0.08, W * 0.3, seed + 7, 0.3); line(c, -T * 0.1, W * 0.3, T * 0.08, -W * 0.3, seed + 8, 0.3); c.stroke();
+      c.fillStyle = '#fff6a8';
+      for (const y of [-W * 0.28, W * 0.28]) { c.beginPath(); c.arc(T * 0.47, y, cs * 0.05, 0, 7); c.fill(); }
+      return;
+    }
     case 'sedan': {
       wheels(c, L, W, seed);
       c.beginPath(); box(c, -L * 0.52, -W * 0.46, L * 1.04, W * 0.92, seed, 0.6);
@@ -193,6 +208,17 @@ export function landmark(c: Ctx, city: string, x: number, y: number, w: number, 
       c.beginPath(); circle(c, cx, cy, cs * 0.14, seed + 2, 0.4); c.fillStyle = '#d0d4dc'; c.fill(); c.stroke();
       return;
     }
+    case 'oslo': {
+      // a white roof that slopes down into the water, in long marble planes
+      c.beginPath(); box(c, x + 2, y + 2, w - 4, h - 4, seed, 0.6); c.fillStyle = '#f4f5f2'; c.fill(); c.stroke();
+      c.strokeStyle = 'rgba(43,42,53,.55)'; c.lineWidth = Math.max(1, cs * 0.04);
+      c.beginPath();
+      for (let k = 1; k < 7; k++) line(c, x + (w * k) / 7, y + 4, x + (w * k) / 7 - w * 0.12, y + h - 4, seed + k, 0.3);
+      c.stroke();
+      c.fillStyle = '#9fb4c2';
+      c.beginPath(); box(c, x + w * 0.62, y + h * 0.12, w * 0.26, h * 0.34, seed + 9, 0.4); c.fill(); c.stroke();
+      return;
+    }
     case 'tokyo': {
       c.beginPath(); box(c, x + 2, y + 2, w - 4, h - 4, seed, 0.6); c.fillStyle = '#e9e2d0'; c.fill(); c.stroke();
       c.fillStyle = '#d93a2b';
@@ -228,6 +254,11 @@ export function roofProp(c: Ctx, city: string, x: number, y: number, cs: number,
       for (let k = 0; k < 4; k++) { c.fillStyle = cols[k]; c.fillRect(x - cs * 0.42 + k * cs * 0.24, y, cs * 0.14, cs * 0.18); }
       return;
     }
+    case 'oslo': // a chimney with snow on top
+      c.beginPath(); box(c, x - cs * 0.12, y - cs * 0.12, cs * 0.24, cs * 0.24, seed, 0.3); c.fillStyle = '#a24a3c'; c.fill(); c.stroke();
+      c.beginPath(); blob(c, [[x - cs * 0.2, y - cs * 0.1], [x, y - cs * 0.24], [x + cs * 0.22, y - cs * 0.08], [x, y - cs * 0.02]], seed + 1, 0.4);
+      c.fillStyle = '#ffffff'; c.fill(); c.stroke();
+      return;
     case 'tokyo': // air conditioner and a little neon sign
       c.beginPath(); box(c, x - cs * 0.25, y - cs * 0.15, cs * 0.3, cs * 0.3, seed, 0.4); c.fillStyle = '#e4e6ea'; c.fill(); c.stroke();
       c.beginPath(); circle(c, x - cs * 0.1, y, cs * 0.09, seed + 1, 0.4); c.stroke();

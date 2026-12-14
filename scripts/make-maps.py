@@ -79,6 +79,22 @@ for y in range(H):
         g[y][x] = '.'
 cities['mexico'] = {'name': 'Mexico City', 'rows': rows(g)}
 
+# Oslo: the fjord along the bottom, a harbour road on the shore, the opera house sloping into the water,
+# and two long straight tram streets (rows 8-9 across, columns 14-15 down) the trams run back and forth on.
+g = blank()
+fill(g, 0, 19, 31, 21, '~')
+for y0 in (0, 8, 17):
+    street(g, 0, y0, 31, y0 + 1)
+street(g, 0, 13, 21, 13)
+for x0 in (0, 7, 14, 22, 30):
+    street(g, x0, 0, x0 + 1, 18)
+street(g, 26, 2, 26, 16)
+street(g, 3, 2, 3, 7)
+fill(g, 23, 19, 28, 20, 'T')   # the opera roof runs into the fjord
+fill(g, 16, 2, 21, 5, 'P')     # a park with a fountain
+fill(g, 9, 10, 12, 12, 'P')
+cities['oslo'] = {'name': 'Oslo', 'rows': rows(g)}
+
 # Tokyo: small dense blocks, a park with a shrine in the middle.
 g = blank()
 for x in range(W):

@@ -140,6 +140,25 @@ export class View {
     this.landFill(s, s.owned, this.ownPat, now, true);
     this.landEdge(s, s.rivalLand, '#4a5a80', seedF + 5);
     this.landEdge(s, s.owned, INK, seedF);
+    // tram rails: sleepers and two steel lines along each tram's route, so its whole path is readable before it arrives
+    for (const r of s.rivals) {
+      if (r.kind !== 'tram' || r.route.length < 2) continue;
+      ctx.save(); ctx.lineCap = 'butt';
+      for (let k = 0; k + 1 < r.route.length; k++) {
+        const [ax, ay] = r.route[k], [bx, by] = r.route[k + 1];
+        const x0 = (ax + 0.5) * cs, y0 = (ay + 0.5) * cs, x1 = (bx + 0.5) * cs, y1 = (by + 0.5) * cs;
+        const len = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / len, uy = (y1 - y0) / len, px = -uy, py = ux;
+        ctx.strokeStyle = '#8a7a66'; ctx.lineWidth = Math.max(2, cs * 0.09);
+        ctx.beginPath();
+        for (let d = 0; d <= len; d += cs * 0.4) { const cx = x0 + ux * d, cy = y0 + uy * d; ctx.moveTo(cx + px * cs * 0.3, cy + py * cs * 0.3); ctx.lineTo(cx - px * cs * 0.3, cy - py * cs * 0.3); }
+        ctx.stroke();
+        ctx.strokeStyle = '#5b6470'; ctx.lineWidth = Math.max(1.5, cs * 0.06);
+        ctx.beginPath();
+        for (const o of [0.2, -0.2]) { ctx.moveTo(x0 + px * cs * o, y0 + py * cs * o); ctx.lineTo(x1 + px * cs * o, y1 + py * cs * o); }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     // cells that just flipped flash white as the wave passes
     // grouped into a few brightness steps, each filled as one path, so neighbouring cells never show seams
     const flash: Path2D[] = [];

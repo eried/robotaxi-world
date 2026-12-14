@@ -11,6 +11,7 @@ export const THEMES: Record<string, Theme> = {
   bangkok: { paper: '#fbe6cf', street: '#dbc8b1', lane: '#fff7ea', walk: '#f3dcc3', houses: ['#f2a65a', '#6cc4a1', '#f7d06b', '#e86a7a', '#9cc8e8', '#f5ecd8'], park: '#9fd486', tree: '#4f9b54', water: '#7fc0c9' },
   london: { paper: '#efece3', street: '#cac6bf', lane: '#f8f6f0', walk: '#e2ded4', houses: ['#b86b52', '#c9b38f', '#8f9fae', '#a65a4a', '#d8cfb8', '#7d8a7a'], park: '#9cc985', tree: '#4d8a4a', water: '#7fa9c9' },
   mexico: { paper: '#fbe9e0', street: '#dccabf', lane: '#fff6f0', walk: '#f2ddd2', houses: ['#f48fb1', '#ffcc80', '#81d4fa', '#a5d6a7', '#ce93d8', '#ffab91', '#fff59d'], park: '#a8d98a', tree: '#5aa355', water: '#7fd0e8' },
+  oslo: { paper: '#eef1f2', street: '#c9ccd0', lane: '#f8f9fa', walk: '#dde2e5', houses: ['#b8463a', '#e0b44c', '#f2efe6', '#5f7f99', '#c9d4c3', '#8a5a44'], park: '#9cc98a', tree: '#3f7a4e', water: '#6fa7c4' },
   tokyo: { paper: '#eef2ea', street: '#cbcdca', lane: '#f9faf7', walk: '#dfe4dc', houses: ['#e8e4da', '#b7c4d6', '#f2c6c2', '#cfd8c8', '#d9d2e9', '#a9b3bd'], park: '#a5d48c', tree: '#4f9152', water: '#8cc4d6' },
 };
 
