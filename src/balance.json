@@ -1,0 +1,79 @@
+{
+  "tick": 60,
+  "slowmo": 0.15,
+  "map": {
+    "w": 32,
+    "h": 22
+  },
+  "cab": {
+    "speed": 7,
+    "turnRate": 8,
+    "battery": 100,
+    "drain": 6,
+    "recharge": 30,
+    "cutDamage": 40,
+    "limpSpeed": 0.5,
+    "immune": 1.5,
+    "popEvery": 80,
+    "max": 6
+  },
+  "rival": {
+    "speed": 4.2,
+    "turnEvery": 3,
+    "hitRadius": 0.8
+  },
+  "riders": {
+    "onMap": 7
+  },
+  "levels": [
+    {
+      "id": "ny1",
+      "name": "New York 1",
+      "gag": "The yellow cabs have owned these streets since 1974. They are not taking questions.",
+      "rule": "Yellow cabs never turn left. They turn right every third block, or when something is in the way.",
+      "seed": 7,
+      "target": 12,
+      "timeLimit": 180,
+      "stars": [
+        90,
+        130
+      ],
+      "home": [
+        0,
+        17,
+        7,
+        21
+      ],
+      "cabs": [
+        [
+          0,
+          18
+        ],
+        [
+          7,
+          21
+        ]
+      ],
+      "rivals": [
+        [
+          31,
+          0,
+          2,
+          0
+        ],
+        [
+          18,
+          10,
+          1,
+          1
+        ],
+        [
+          31,
+          15,
+          2,
+          2
+        ]
+      ]
+    }
+  ]
+}

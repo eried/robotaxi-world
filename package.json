@@ -1,0 +1,19 @@
+{
+  "name": "cybercab-turf",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Territory capture with robotaxis. Fan-made concept. Not affiliated with Tesla.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}
