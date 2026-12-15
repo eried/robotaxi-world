@@ -22,6 +22,8 @@ export interface UiState {
   hint: { cab: number; pts: (Pt & { flag?: boolean })[]; pulse: boolean } | null;
   /** where each old taxi is about to drive, as a faint line ahead of it */
   forecast: Map<number, Pt[]>;
+  /** cabs sitting idle while I do nothing: circles grow out of them until I tap one */
+  nudge: number[];
 }
 
 const BOIL = 0.22; // seconds per wobble frame
@@ -41,7 +43,7 @@ export class View {
   private puffs: Puff[] = [];
   private bounce = new Map<number, number>();
   private lift = new Map<number, number>();
-  private pulseCab = -1;
+  private pulseCabs = new Set<number>();
   private appear = new Map<number, number>();
   private rivalAng = new Map<number, number>();
   private puffClock = new Map<number, number>();
@@ -137,8 +139,8 @@ export class View {
     // slow motion: the street drains of colour while my own cars and flags stay bright
     const real = ui.slow ? dt / 0.5 : dt; // draw time runs at half speed in slow motion; the effect eases in real time
     if (ui.slow && this.slowK === 0) { this.slowAt = now; this.slowCab = ui.selected; }
-    this.slowK = Math.max(0, Math.min(1, this.slowK + (ui.slow ? 1 : -1) * real * (this.calm ? 99 : 5)));
-    const sk = this.slowK;
+    this.slowK = Math.max(0, Math.min(1, this.slowK + (ui.slow ? real / 1.1 : -real / 0.9) * (this.calm ? 99 : 1))); // same ramps as the clock
+    const sk = this.slowK * this.slowK * (3 - 2 * this.slowK);
     if (sk > 0) ctx.filter = `saturate(${(1 - 0.7 * sk).toFixed(2)}) brightness(${(1 - 0.06 * sk).toFixed(2)})`;
 
     // a paper shadow under the map, then the painted city
@@ -360,7 +362,8 @@ export class View {
     }
 
     // my cabs
-    this.pulseCab = ui.hint?.pulse ? ui.hint.cab : -1;
+    this.pulseCabs = new Set(ui.nudge);
+    if (ui.hint?.pulse) this.pulseCabs.add(ui.hint.cab);
     for (const c of s.cabs) this.cab(c, ui.selected === c.id, seedF, now, dt);
 
     // confetti
@@ -437,10 +440,12 @@ export class View {
     if (b > 0) { b -= dt; this.bounce.set(c.id, b); }
     const sc = 1 + Math.max(0, b) * Math.sin(b * 28) * 0.5;
     const x = c.x * cs, y = c.y * cs;
-    if (this.pulseCab === c.id) { // "tap me": a ring that keeps growing out of the cab
-      const k = (now * 0.9) % 1;
-      ctx.strokeStyle = `rgba(43,182,166,${1 - k})`; ctx.lineWidth = Math.max(3, cs * 0.14);
-      ctx.beginPath(); ctx.ellipse(x, y, cs * (0.8 + k * 1.4), cs * (0.8 + k * 1.4), 0, 0, 7); ctx.stroke();
+    if (this.pulseCabs.has(c.id)) { // "tap me": circles that keep growing out of the cab
+      for (const off of [0, 0.5]) {
+        const k = (now * 0.9 + off) % 1;
+        ctx.strokeStyle = `rgba(43,182,166,${(1 - k).toFixed(2)})`; ctx.lineWidth = Math.max(3, cs * 0.14);
+        ctx.beginPath(); ctx.ellipse(x, y, cs * (0.8 + k * 1.4), cs * (0.8 + k * 1.4), 0, 0, 7); ctx.stroke();
+      }
     }
     ctx.strokeStyle = '#2bb6a6'; ctx.lineWidth = Math.max(2.5, cs * 0.11); // mine: a teal ring under each of my cars
     ctx.beginPath(); ctx.ellipse(x, y, cs * 0.72, cs * 0.72, 0, 0, 7); ctx.stroke();

@@ -101,7 +101,7 @@ export class Audio {
     this.thinned = on;
     const f = this.musicTone.frequency, t = this.ctx.currentTime;
     f.cancelScheduledValues(t);
-    f.setTargetAtTime(on ? SLOW.cutoff : 18000, t, on ? 0.15 : 0.3);
+    f.setTargetAtTime(on ? SLOW.cutoff : 18000, t, on ? 0.45 : 0.4);
     this.drone?.stop(t);
     this.drone = on ? this.startDrone() : null;
   }
@@ -122,7 +122,7 @@ export class Audio {
     osc('sine', root - 12, 0.6, trem); osc('sine', root - 5, 0.35, trem); osc('sine', root + 12, 0.06, trem);
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 4.5; lg.gain.value = 0.3;
     lfo.connect(lg).connect(trem.gain); lfo.start(t); oscs.push(lfo);
-    out.gain.setTargetAtTime(0.2, t, 0.2);
+    out.gain.setTargetAtTime(0.2, t, 0.4);
     return { stop: (at: number) => { out.gain.cancelScheduledValues(at); out.gain.setTargetAtTime(0.0001, at, 0.15); oscs.forEach((o) => o.stop(at + 1)); } };
   }
   tension = false;
@@ -238,6 +238,22 @@ export class Audio {
       this.noise(t, 0.25 + Math.min(0.4, cells / 300), 0.12, b, 'bandpass', 2500, 0.6);
     });
   }
+  /** Into slow motion: a long breath of air that sinks and a tone that winds down. Back out: the same, rising. */
+  whoosh(into: boolean) {
+    this.play((t, b) => {
+      const c = this.ctx!, dur = into ? 1.1 : 0.9;
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = this.noiseBuf; f.type = 'bandpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(into ? 2400 : 300, t);
+      f.frequency.exponentialRampToValueAtTime(into ? 260 : 2200, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.3, t + dur * 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f).connect(g).connect(b);
+      src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+      this.tone(t, into ? 520 : 130, dur, 'sine', 0.12, b, into ? 110 : 480);
+    });
+  }
   cut() {
     this.play((t, b) => {
       this.noise(t, 0.3, 0.35, b, 'lowpass', 1400);
@@ -289,7 +305,7 @@ export class Audio {
     const c = this.ctx, song = this.song;
     if (!c || !song) return;
     // slow motion glides the tempo down and back up again
-    this.tempo += ((this.thinned ? SLOW.tempo : 1) - this.tempo) * 0.2;
+    this.tempo += ((this.thinned ? SLOW.tempo : 1) - this.tempo) * (this.thinned ? 0.04 : 0.05);
     if (Math.abs(this.tempo - 1) < 0.002) this.tempo = 1;
     const sd = 60 / song.bpm / 4 / this.tempo;
     // after a stall, skip what was missed instead of playing it all at once

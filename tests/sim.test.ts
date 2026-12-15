@@ -187,6 +187,27 @@ describe('capture', () => {
     expect(s.cabs[0].trail).toEqual([]);
   });
 
+  it('every block mine is a win, not a wait for riders who have nowhere to stand', () => {
+    const s = newGame(level({ rivals: [] }));
+    s.owned.fill(1);
+    s.riders = [];
+    step(s);
+    expect(s.phase).toBe('won');
+  });
+
+  it('a loop that hugs the edge of the board takes the thin strip between it and the edge', () => {
+    const s = newGame(level({ rivals: [] }));
+    const c = s.cabs[0];
+    // up the inner lane of the left edge street, across, and back down into my gold
+    command(s, c.id, [{ x: 1.5, y: 16.5 }, { x: 1.5, y: 10.5 }, { x: 7.5, y: 10.5 }, { x: 7.5, y: 17.5 }]);
+    run(s, 8);
+    expect(c.trail).toEqual([]);
+    for (let y = 10; y <= 16; y++) expect(s.owned[cell(s, 0, y)], `0,${y}`).toBe(1);
+    // the snap only reaches a lane or two: the far side of the board stays open
+    expect(s.owned[cell(s, 0, 4)]).toBe(0);
+    expect(s.owned[cell(s, 31, 12)]).toBe(0);
+  });
+
   it('a rival touching the open trail wrecks that Cybercab, and losing the last one ends the game', () => {
     const s = newGame(level({ rivals: [] }));
     const c = s.cabs[0], others = s.cabs.length - 1;
@@ -347,5 +368,29 @@ describe('forecast', () => {
         expect(seen.get(r.id), `${l.id} ${r.kind} ${r.id}`).toEqual(want);
       }
     }
+  });
+});
+
+describe('rush hour', () => {
+  const RUSH = (B as unknown as { rush: Level }).rush;
+  it('one more old taxi joins on the clock, and serving riders never ends it', () => {
+    const s = newGame(RUSH);
+    const start = s.rivals.length, every = RUSH.rush!.every;
+    run(s, every * 3 + 0.5);
+    expect(s.rivals.length).toBe(start + 3);
+    // each one arrives with its own patch of blue, even in the middle of my land
+    const last = s.rivals[s.rivals.length - 1];
+    expect(s.rivalLand[last.y * s.w + last.x]).toBe(1);
+    s.served = 999;
+    step(s);
+    expect(s.phase).toBe('play');
+  });
+  it('ends when they get their riders', () => {
+    const s = newGame(RUSH);
+    s.stolen = RUSH.target - 1;
+    s.riders = [{ id: 900, cell: s.rivals[0].ny * s.w + s.rivals[0].nx, born: s.tick }];
+    run(s, 1);
+    expect(s.phase).toBe('lost');
+    expect(s.why).toBe('race');
   });
 });

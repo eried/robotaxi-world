@@ -2,6 +2,7 @@
  "tick": 60,
  "slowmo": 0.15,
  "forecast": 3,
+ "edgeSnap": 2,
  "cab": {
   "speed": 7,
   "turnRate": 8,
@@ -66,15 +67,6 @@
      ],
      "dir": 2,
      "count": 0
-    },
-    {
-     "kind": "yellow",
-     "at": [
-      31,
-      15
-     ],
-     "dir": 2,
-     "count": 2
     }
    ],
    "depot": [
@@ -125,29 +117,11 @@
     {
      "kind": "yellow",
      "at": [
-      18,
-      10
-     ],
-     "dir": 1,
-     "count": 1
-    },
-    {
-     "kind": "yellow",
-     "at": [
       31,
       15
      ],
      "dir": 2,
      "count": 2
-    },
-    {
-     "kind": "yellow",
-     "at": [
-      12,
-      5
-     ],
-     "dir": 0,
-     "count": 0
     }
    ]
   },
@@ -193,28 +167,10 @@
      "kind": "yellow",
      "at": [
       31,
-      0
-     ],
-     "dir": 1,
-     "count": 1
-    },
-    {
-     "kind": "yellow",
-     "at": [
-      31,
       21
      ],
      "dir": 2,
      "count": 2
-    },
-    {
-     "kind": "yellow",
-     "at": [
-      0,
-      21
-     ],
-     "dir": 3,
-     "count": 0
     },
     {
      "kind": "yellow",
@@ -233,11 +189,11 @@
    "name": "New York 4",
    "gag": "Six yellow cabs. Zero left turns. Still faster than the subway.",
    "seed": 23764,
-   "target": 18,
+   "target": 16,
    "timeLimit": 300,
    "stars": [
     5,
-    11
+    10
    ],
    "home": [
     24,
@@ -268,15 +224,6 @@
     {
      "kind": "yellow",
      "at": [
-      6,
-      10
-     ],
-     "dir": 1,
-     "count": 1
-    },
-    {
-     "kind": "yellow",
-     "at": [
       18,
       0
      ],
@@ -291,15 +238,6 @@
      ],
      "dir": 0,
      "count": 1
-    },
-    {
-     "kind": "yellow",
-     "at": [
-      12,
-      21
-     ],
-     "dir": 3,
-     "count": 0
     },
     {
      "kind": "yellow",
@@ -443,11 +381,11 @@
    "name": "Bangkok 3",
    "gag": "A black cab got lost on the way to Heathrow. It lives here now.",
    "seed": 79197,
-   "target": 17,
+   "target": 15,
    "timeLimit": 300,
    "stars": [
-    5,
-    10
+    4,
+    9
    ],
    "home": [
     24,
@@ -1980,6 +1918,120 @@
    "speed": 4.0,
    "hit": 0.8,
    "steals": true
+  }
+ },
+ "rush": {
+  "id": "rush",
+  "city": "ny",
+  "name": "Rush hour",
+  "gag": "One more yellow cab every 15 seconds. Last as long as I can.",
+  "seed": 11,
+  "target": 25,
+  "timeLimit": 3600,
+  "stars": [
+   0,
+   0
+  ],
+  "home": [
+   0,
+   17,
+   7,
+   21
+  ],
+  "cabs": [
+   [
+    0,
+    18
+   ],
+   [
+    7,
+    21
+   ]
+  ],
+  "depot": [
+   28,
+   0,
+   31,
+   3
+  ],
+  "rivals": [
+   {
+    "kind": "yellow",
+    "at": [
+     31,
+     0
+    ],
+    "dir": 2,
+    "count": 0
+   },
+   {
+    "kind": "yellow",
+    "at": [
+     31,
+     15
+    ],
+    "dir": 2,
+    "count": 2
+   },
+   {
+    "kind": "yellow",
+    "at": [
+     16,
+     10
+    ],
+    "dir": 1,
+    "count": 1
+   }
+  ],
+  "rush": {
+   "every": 15,
+   "spawns": [
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      21
+     ],
+     "dir": 2,
+     "count": 1
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      16,
+      0
+     ],
+     "dir": 1,
+     "count": 2
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      31,
+      10
+     ],
+     "dir": 2,
+     "count": 0
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      0,
+      0
+     ],
+     "dir": 0,
+     "count": 1
+    },
+    {
+     "kind": "yellow",
+     "at": [
+      20,
+      21
+     ],
+     "dir": 3,
+     "count": 2
+    }
+   ]
   }
  }
 }

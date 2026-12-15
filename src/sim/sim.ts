@@ -20,6 +20,8 @@ export interface Level {
   home: number[]; cabs: number[][]; rivals: RivalDef[];
   /** the old taxis' depot; defaults to my home mirrored into the far corner, at most 6 by 6 */
   depot?: number[];
+  /** rush hour: no winning, one more old taxi every few seconds, in turn from this list, until they get their riders */
+  rush?: { every: number; spawns: RivalDef[] };
 }
 export interface Waypoint extends Pt { flag?: boolean; fly?: boolean }
 export interface Cab {
@@ -51,6 +53,7 @@ export type Ev =
   | { type: 'rivalLand'; rival: number; cells: number; riders: number; x: number; y: number; mine?: number }
   | { type: 'snip'; rival: number; cab: number; x: number; y: number }
   | { type: 'stolen'; rival: number; kind: Kind | null; rider: number; x: number; y: number }
+  | { type: 'arrive'; rival: number; kind: Kind; x: number; y: number }
   | { type: 'won' }
   | { type: 'lost'; why: LoseWhy };
 export type LoseWhy = 'towed' | 'time' | 'land' | 'race';
@@ -90,19 +93,23 @@ export function newGame(level: Level, seed = level.seed): State {
     const [a, b, c, e] = level.depot ?? mirrorDepot(level, w, h);
     for (let y = b; y <= e; y++) for (let x = a; x <= c; x++) if (!owned[y * w + x]) s.rivalLand[y * w + x] = 1;
   }
-  for (const d of level.rivals) {
-    const route = d.route ?? [];
-    const [x, y] = d.at ?? route[0];
-    let dir = d.dir ?? 0;
-    if (d.kind === 'sedan' || d.kind === 'tram') dir = towards(route[0], route[1 % route.length]);
-    s.rivals.push({
-      id: s.nextId++, kind: d.kind, x, y, nx: x, ny: y, t: 1, dir, count: d.count ?? 0, wait: 0,
-      corner: d.corner ?? [x, y], route, leg: 1 % Math.max(1, route.length), clean: true, stuck: false,
-      trail: [], based: false, homing: CLAIMS.has(d.kind),
-    });
-  }
+  for (const d of level.rivals) addRival(s, d);
   fillRiders(s);
   return s;
+}
+
+function addRival(s: State, d: RivalDef): Rival {
+  const route = d.route ?? [];
+  const [x, y] = d.at ?? route[0];
+  let dir = d.dir ?? 0;
+  if (d.kind === 'sedan' || d.kind === 'tram') dir = towards(route[0], route[1 % route.length]);
+  const r: Rival = {
+    id: s.nextId++, kind: d.kind, x, y, nx: x, ny: y, t: 1, dir, count: d.count ?? 0, wait: 0,
+    corner: d.corner ?? [x, y], route, leg: 1 % Math.max(1, route.length), clean: true, stuck: false,
+    trail: [], based: false, homing: CLAIMS.has(d.kind),
+  };
+  s.rivals.push(r);
+  return r;
 }
 
 /** My home turned round into the opposite corner, trimmed to 6 by 6 at that corner. */
@@ -225,8 +232,20 @@ export function step(s: State) {
   s.tick++;
   for (const c of [...s.cabs]) stepCab(s, c);
   for (const r of s.rivals) stepRival(s, r);
+  const rush = s.level.rush;
+  if (rush && s.tick % Math.round(rush.every / DT) === 0) {
+    const r = addRival(s, rush.spawns[(s.rivals.length - s.level.rivals.length) % rush.spawns.length]);
+    // it brings its own little depot, taken out of my land if need be, so there is always somewhere to loop from
+    for (let y = Math.max(0, r.y - 1); y <= Math.min(s.h - 1, r.y + 1); y++) for (let x = Math.max(0, r.x - 1); x <= Math.min(s.w - 1, r.x + 1); x++) {
+      const i = y * s.w + x; s.owned[i] = 0; s.trail[i] = -1; s.rivalLand[i] = 1;
+    }
+    r.based = true; r.homing = false;
+    s.events.push({ type: 'arrive', rival: r.id, kind: r.kind, x: r.x + 0.5, y: r.y + 0.5 });
+  }
   hits(s);
   walkOff(s);
+  // every street mine: no rider can turn up anywhere else, so the city is mine
+  if (s.phase === 'play' && !s.level.rush && !s.owned.some((o, i) => !o && !s.map.blocked[i])) end(s, 'won');
   if (s.phase === 'play' && s.tick * DT >= s.level.timeLimit) end(s, 'lost', 'time');
 }
 
@@ -361,12 +380,32 @@ function parking(s: State, from: number): number {
   return ok(near, 1) ? near : -1; // nearest() hands back its start when nothing matches
 }
 
+/** Thin strips left between my land and the edge of the board: a lane or two that no loop could ever close. */
+function edgeStrips(s: State): number[] {
+  const { w, h, owned, rivalLand } = s, d = B.edgeSnap, got = new Set<number>();
+  const mine = (i: number) => !!owned[i] || got.has(i);
+  // walk in from each edge; if my land starts within d cells, the cells before it are mine too
+  const walk = (cellAt: (k: number) => number) => {
+    let k = 1;
+    while (k <= d && !mine(cellAt(k))) k++;
+    if (k > d) return;
+    for (let j = 0; j < k; j++) { const i = cellAt(j); if (rivalLand[i] || mine(i)) return; }
+    for (let j = 0; j < k; j++) got.add(cellAt(j));
+  };
+  // twice, so a corner left between two strips fills in too
+  for (let pass = 0; pass < 2; pass++) {
+    for (let x = 0; x < w; x++) { walk((k) => k * w + x); walk((k) => (h - 1 - k) * w + x); }
+    for (let y = 0; y < h; y++) { walk((k) => y * w + k); walk((k) => y * w + w - 1 - k); }
+  }
+  return [...got];
+}
 function capture(s: State, c: Cab) {
   const { owned, trail, rivalLand } = s;
   const cells: number[] = [];
   for (const i of c.trail) { if (!owned[i]) { owned[i] = 1; cells.push(i); } trail[i] = -1; }
   c.trail = [];
   for (const i of enclosed(s)) { owned[i] = 1; trail[i] = -1; cells.push(i); }
+  for (const i of edgeStrips(s)) { owned[i] = 1; trail[i] = -1; cells.push(i); }
   for (const i of cells) {
     rivalLand[i] = 0;
     // a rival trail that my new land swallows is gone
@@ -402,7 +441,7 @@ function capture(s: State, c: Cab) {
     s.events.push({ type: 'roadster', cab: r.id, x: r.x, y: r.y });
   }
   fillRiders(s);
-  if (s.served >= s.level.target) end(s, 'won');
+  if (s.served >= s.level.target && !s.level.rush) end(s, 'won');
 }
 
 function free(s: State, x: number, y: number, r?: Rival) {

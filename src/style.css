@@ -99,8 +99,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .tour__head h1 { position: relative; font: 800 36px var(--ui); margin: 0; background: var(--paper); padding: 2px 14px; box-shadow: 4px 5px 0 rgba(43,42,53,.7); }
 .tour__head h1::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough2); pointer-events: none; }
 /* the tour is a flight route running sideways: one postcard per stop, a dashed line through them all */
-.route__nav { display: flex; align-items: center; justify-content: center; gap: 18px; }
-.route__count { font: 700 16px var(--ui); background: var(--paper); padding: 4px 12px; box-shadow: 3px 3px 0 rgba(43,42,53,.6); min-width: 210px; text-align: center; }
+.route__nav { display: flex; align-items: center; justify-content: center; gap: 60px; }
 .cities { position: relative; display: flex; gap: 28px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
   padding: 26px max(20px, calc(50% - 190px)) 22px; scrollbar-width: none; width: 100%; }
 .cities::-webkit-scrollbar { display: none; }
@@ -111,7 +110,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action
 .city.is-locked .city__map { filter: grayscale(1) opacity(.5); }
 .city.is-here { box-shadow: 8px 9px 0 rgba(43,42,53,.75); }
 .city.is-here .city__pin { background: #e3a23a; color: var(--ink); }
-.city.is-here .city__pin::after { content: " · you are here"; }
+.city:not(.is-here) .city__pin { display: none; }
 .city { position: relative; background: var(--paper); padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 5px 6px 0 rgba(43,42,53,.7); }
 .city::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--ink); filter: url(#rough); pointer-events: none; }
 .city:nth-child(odd) { transform: rotate(-.8deg); }
@@ -228,6 +227,5 @@ body.compact .hud__time { font-size: 18px; }
   .card .row .btn { min-height: 64px; }
   .bar { font-size: 22px; } .bar b { font-size: 30px; } .bar i { height: 28px; }
 }
-@media (max-width: 620px) { .route__nav { gap: 8px; } .route__count { min-width: 0; font-size: 13px; padding: 4px 8px; } }
 .lock { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; vertical-align: -3px; }
 .city__stamp .lock { width: 22px; height: 22px; vertical-align: -5px; margin-right: 4px; }

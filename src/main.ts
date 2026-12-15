@@ -3,7 +3,6 @@ import '@fontsource-variable/fredoka/wght.css';
 import '@fontsource/patrick-hand/400.css';
 import './style.css';
 import B from './balance.json';
-import type { Waypoint } from './sim/sim';
 import { audio, type Word } from './audio/audio';
 import { CALL_WORDS, cutLine, NAMES, politeLine, RESULT, RULES, stolenLine, towedLine, walkedLine, pick } from './copy';
 import { load, store } from './save';
@@ -15,6 +14,10 @@ import type { Pt } from './sim/path';
 import { View, type UiState } from './render/view';
 
 const LEVELS = B.levels as unknown as Level[];
+// rush hour is hidden: only an address ending in ?rush shows it, for testing
+const RUSH = (B as unknown as { rush: Level }).rush;
+const RUSH_ON = new URLSearchParams(location.search).has('rush');
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const CITY_NAME: Record<CityId, string> = { ny: 'New York', bangkok: 'Bangkok', london: 'London', mexico: 'Mexico City', oslo: 'Oslo', tokyo: 'Tokyo' };
 const CITY_BLURB: Record<CityId, string> = {
   ny: 'Yellow cabs. Right turns only, mostly.',
@@ -32,7 +35,7 @@ const canvas = $<HTMLCanvasElement>('game');
 const ctx = canvas.getContext('2d')!;
 const view = new View(ctx);
 const screen = $('screen'), hud = $('hud'), dock = $('dock');
-const statusEl = $('status'), goBtn = $<HTMLButtonElement>('go'), undoBtn = $<HTMLButtonElement>('undo');
+const statusEl = $('status');
 const save = load();
 audio.music = save.music; audio.sound = save.sound;
 const LOCK = '<svg class="lock" viewBox="0 0 20 20" aria-label="Locked"><rect x="4" y="9" width="12" height="9"/><path d="M7 9V6a3 3 0 0 1 6 0v3"/></svg>';
@@ -43,7 +46,7 @@ let level: Level = LEVELS[0];
 let s: State = newGame(level);
 let attract = true; // the title screen has a bot playing behind it
 let mind: Mind = { rng: 7 };
-const ui: UiState = { selected: -1, slow: false, cursor: null, calls: new Map(), hint: null, forecast: new Map() };
+const ui: UiState = { selected: -1, slow: false, cursor: null, calls: new Map(), hint: null, forecast: new Map(), nudge: [] };
 let hintClock = 0;
 let flags: Pt[] = [];
 let acc = 0;
@@ -107,6 +110,7 @@ function titleScreen() {
     <div class="tag">Loop the block. The block is mine.</div>
     <div class="row">
       <button class="btn" id="play">Play</button>
+      ${RUSH_ON ? '<button class="btn btn--plain" id="rush">Rush hour</button>' : ''}
       <button class="btn btn--plain" id="credits">Credits</button>
     </div>
     <div class="fine">Fan-made concept. Not affiliated with Tesla.</div>
@@ -115,6 +119,7 @@ function titleScreen() {
   screen.classList.add('is-title');
   $('tcars').append(View.icon('cab', 110, 4), View.icon('yellow', 64, 2));
   on('#play', tourScreen);
+  on('#rush', rushCard);
   on('#credits', creditsScreen);
 }
 
@@ -127,9 +132,8 @@ function tourScreen() {
     const list = LEVELS.map((l, i) => ({ l, i })).filter((x) => x.l.city === c);
     const open = list.some((x) => unlocked(x.i));
     const kinds = [...new Set(list.flatMap((x) => x.l.rivals.map((r) => r.kind)))];
-    const n = CITY_ORDER.indexOf(c) + 1;
     return `<section class="city${open ? '' : ' is-locked'}" data-city="${c}">
-      <div class="city__pin">Stop ${n} of ${CITY_ORDER.length}</div>
+      <div class="city__pin">You are here</div>
       <div class="city__map" data-map="${c}"></div>
       <div class="city__icon" data-kinds="${kinds.join(',')}"></div>
       <h2>${CITY_NAME[c]}</h2>
@@ -146,7 +150,6 @@ function tourScreen() {
     <div class="cities" id="cities">${cities}</div>
     <div class="route__nav">
       <button class="btn btn--icon" id="prev" aria-label="Previous city"><svg viewBox="0 0 20 20"><path d="M13 3l-7 7 7 7"/></svg></button>
-      <span class="route__count" id="count"></span>
       <button class="btn btn--icon" id="next" aria-label="Next city"><svg viewBox="0 0 20 20"><path d="M7 3l7 7-7 7"/></svg></button>
     </div>
   </div>`);
@@ -167,7 +170,6 @@ function tourScreen() {
     const mid = track.scrollLeft + track.clientWidth / 2;
     let k = 0, bd = Infinity;
     [...track.children].forEach((el, i) => { const e = el as HTMLElement, d = Math.abs(e.offsetLeft + e.offsetWidth / 2 - mid); if (d < bd) { bd = d; k = i; } });
-    $('count').textContent = `${CITY_NAME[CITY_ORDER[k]]}, stop ${k + 1} of ${CITY_ORDER.length}`;
     // no way back from the first stop, no way on from the last
     $('prev').style.visibility = k === 0 ? 'hidden' : '';
     $('next').style.visibility = k === CITY_ORDER.length - 1 ? 'hidden' : '';
@@ -187,6 +189,37 @@ function tourScreen() {
     lastPress = { t: performance.now(), x: ev.clientX, y: ev.clientY }; // it is a press too, for the double-tap guard
     audio.unlock(); audio.click(); cardScreen(Number(el.dataset.level));
   }));
+}
+
+function rushCard() {
+  endTimer = -1;
+  level = RUSH;
+  mode = 'card';
+  begin(level);
+  const best = Number(localStorage.getItem('cybercab-rush-best') ?? 0);
+  show(`<div class="card">
+    <h1>${level.name}</h1>
+    <p class="gag">${level.gag}</p>
+    <p><b>They need ${level.target} riders.</b>${best ? ` Best: ${clock(best)}.` : ''}</p>
+    <div class="row"><button class="btn" id="drive">Drive</button><button class="btn btn--plain" id="back">Back</button></div>
+  </div>`);
+  on('#drive', () => { mode = 'play'; show(''); hud.hidden = false; dock.hidden = false; refreshDock(); });
+  on('#back', titleScreen);
+}
+
+function rushResult() {
+  mode = 'result';
+  const lasted = s.tick * DT, best = Number(localStorage.getItem('cybercab-rush-best') ?? 0);
+  if (lasted > best) localStorage.setItem('cybercab-rush-best', String(Math.floor(lasted)));
+  show(`<div class="card result">
+    <small>${lasted > best ? 'New best' : 'Rush hour'}</small>
+    <h1>Lasted ${clock(lasted)}</h1>
+    <p>${s.served} riders, ${s.rivals.length} yellow cabs.${lasted > best || !best ? '' : ` Best: ${clock(best)}.`}</p>
+    <div class="row"><button class="btn" id="retry">Again</button><button class="btn btn--plain" id="back">Back</button></div>
+  </div>`);
+  if (lasted > best && best) later(() => audio.roadster(), 600);
+  on('#retry', rushCard);
+  on('#back', titleScreen);
 }
 
 function cardScreen(i: number) {
@@ -220,13 +253,14 @@ function pauseScreen() {
     <div class="row"><button class="btn btn--small" id="music">Music: ${audio.music ? 'on' : 'off'}</button><button class="btn btn--small" id="sound">Sound: ${audio.sound ? 'on' : 'off'}</button></div>
   </div>`);
   on('#resume', () => { mode = 'play'; show(''); dock.hidden = false; });
-  on('#restart', () => cardScreen(LEVELS.indexOf(level)));
+  on('#restart', () => (level === RUSH ? rushCard() : cardScreen(LEVELS.indexOf(level))));
   on('#levels', tourScreen);
   on('#music', () => { audio.music = save.music = !audio.music; audio.apply(); store(save); mode = 'play'; pauseScreen(); });
   on('#sound', () => { audio.sound = save.sound = !audio.sound; audio.apply(); store(save); mode = 'play'; pauseScreen(); });
 }
 
 function resultScreen() {
+  if (level === RUSH) return rushResult();
   mode = 'result';
   const i = LEVELS.indexOf(level), won = s.phase === 'won';
   const stars = won ? starsFor(s) : 0;
@@ -318,6 +352,7 @@ function begin(l: Level) {
   hud.hidden = true; dock.hidden = true;
   $('name').textContent = l.name;
   $('goal').textContent = String(l.target);
+  $('goal').parentElement!.firstChild!.textContent = l.rush ? 'they need' : 'first to';
   $('meIcon').replaceChildren(View.icon('cab', 28));
   $('themIcon').replaceChildren(...[...new Set(l.rivals.map((r) => r.kind))].slice(0, 2).map((k, n) => View.icon(k, 28, 2 + n)));
   audio.playSong(l.city);
@@ -325,25 +360,28 @@ function begin(l: Level) {
   refreshHud();
 }
 
-/** The route the selected cab had before I started planning, so Undo back to zero flags gives it back. */
-let before: Waypoint[] = [];
 function select(id: number) {
   if (s.phase !== 'play') return;
   if (ui.selected === id) return finish();
+  if (flags.length) return; // flags are for keeps: this cab's move is finished in my gold, not swapped
+  // a cab on its way is on its way: no new orders until it is home, or wrecked
+  if (s.cabs.find((c) => c.id === id)?.path.length) { statusEl.textContent = 'On its way. Wait till it is home.'; statusHold = 1.5; audio.undo(); return; }
   if (ui.selected >= 0) finish(false);
   ui.selected = id; ui.slow = true; flags = [];
-  before = (s.cabs.find((c) => c.id === id)?.path ?? []).map((w) => ({ ...w }));
   hold(s, id, true);
   if (ui.hint) ui.hint.pulse = false;
   audio.select();
   refreshDock();
 }
 
-/** Lets the selected cab go. With cancel, any flags I dropped are taken back and it carries on as before. */
-function finish(sound = true, cancel = false) {
+/** Lets the selected cab go once its last flag is in my gold. Before the first flag, it just puts the cab down.
+ *  In between, nothing lets go of it: flags are for keeps. A wreck (force) ends it whatever. */
+function finish(sound = true, force = false) {
   if (ui.selected < 0) return;
-  if (cancel && flags.length) { const cab = s.cabs.find((c) => c.id === ui.selected); if (cab && !cab.air) cab.path = before.map((w) => ({ ...w })); }
-  else if (sound && flags.length) audio.go();
+  const cab = s.cabs.find((c) => c.id === ui.selected);
+  const sent = !!cab && cab.path.length > 0 && !!s.owned[(() => { const w = cab.path[cab.path.length - 1]; return Math.floor(w.y) * s.w + Math.floor(w.x); })()];
+  if (flags.length && !sent && !force && cab) { statusEl.textContent = 'Flags stay. Finish in my gold.'; statusHold = 1.5; audio.undo(); return; }
+  if (sound && flags.length) audio.go();
   hold(s, ui.selected, false);
   ui.selected = -1; ui.slow = false; flags = [];
   refreshDock();
@@ -380,16 +418,6 @@ function addFlag(p: Pt) {
   refreshDock();
 }
 
-function undo() {
-  if (ui.selected < 0 || !flags.length) return;
-  flags.pop();
-  const cab = s.cabs.find((c) => c.id === ui.selected);
-  if (flags.length) command(s, ui.selected, flags);
-  else if (cab && !cab.air) cab.path = before.map((w) => ({ ...w })); // nothing planned: back to what it was doing
-  audio.undo();
-  refreshDock();
-}
-
 function nextCab() {
   if (!s.cabs.length || s.phase !== 'play') return;
   const i = s.cabs.findIndex((c) => c.id === ui.selected);
@@ -412,8 +440,8 @@ function tapBoard(p: Pt) {
     const ownCell = !!me && Math.floor(p.x) + Math.floor(p.y) * s.w === me.cell;
     const roofHop = !!me && me.roadster && me.hops > 0 && !!s.map.blocked[Math.floor(p.x) + Math.floor(p.y) * s.w];
     if (!roofHop && dist(ui.selected) < (flags.length || !ownCell ? Math.max(0.5, 10 / view.cs) : reach)) {
-      // tapping the selected cab again puts it down: any flags not sent home are taken back
-      return finish(false, true);
+      // tapping the selected cab again puts it down, but only before the first flag
+      return finish(false);
     }
     // before the first flag a tap on another cab switches to it; after that every tap is a flag
     if (!flags.length && near >= 0 && near !== ui.selected && best < reach) return select(near);
@@ -426,8 +454,6 @@ function tapBoard(p: Pt) {
 
 function refreshDock() {
   const sel = ui.selected >= 0;
-  goBtn.hidden = true; // a flag in my gold is the go
-  undoBtn.hidden = !sel || !flags.length;
   statusEl.classList.toggle('is-slow', sel);
   const narrow = innerWidth < 620;
   statusEl.textContent = !sel ? (ui.hint?.pulse ? 'Tap the circled Cybercab.' : 'Tap a Cybercab.')
@@ -447,6 +473,7 @@ function refreshHud() {
   $('cabs').textContent = `${n} Cybercab${n === 1 ? '' : 's'}`;
   // the meter only shows when it matters: the last minute, red in the last 20 s
   const time = $('time');
+  if (s.level.rush) { time.hidden = false; time.textContent = clock(s.tick * DT); time.classList.remove('is-low'); return; }
   time.hidden = left > 60;
   if (left <= 60) { time.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; time.classList.toggle('is-low', left <= 20); }
 }
@@ -485,7 +512,7 @@ function events() {
       case 'towed':
         view.float(e.x, e.y, towedLine(), '#e2453a', true);
         if (!attract) audio.towed();
-        if (ui.selected === e.cab) finish(false);
+        if (ui.selected === e.cab) { flags = []; finish(false, true); }
         break;
       case 'pop':
         view.pop(e.cab);
@@ -504,7 +531,7 @@ function events() {
         break;
       case 'flag':
         // a flag the cab just reached is done; replanning must not send it back there
-        if (e.cab === ui.selected && flags.length) { flags.shift(); before = []; refreshDock(); }
+        if (e.cab === ui.selected && flags.length) { flags.shift(); refreshDock(); }
         if (!attract) audio.flag(0);
         break;
       case 'bonk': {
@@ -529,6 +556,10 @@ function events() {
         view.float(e.x, e.y, 'Snip', '#1d8f78', true);
         if (!attract) audio.undo();
         break;
+      case 'arrive':
+        view.float(e.x, e.y, 'One more', '#a8740c', true);
+        if (!attract) audio.honk(e.kind);
+        break;
       case 'stolen':
         if (e.kind) { view.bubble(e.x, e.y, stolenLine(e.kind), e.rival); if (!attract) audio.stolen(); }
         else { view.float(e.x, e.y, walkedLine(), '#4a5a80'); soon(() => view.float(e.x, e.y + 1.2, '+1 for them', '#4a5a80'), 300); if (!attract) audio.stolen(); }
@@ -536,7 +567,7 @@ function events() {
       case 'won':
       case 'lost':
         if (attract) break;
-        finish(false);
+        flags = []; finish(false, true);
         endTimer = 1.4;
         setTimeout(() => (s.phase === 'won' ? audio.win() : audio.lose()), 300);
         break;
@@ -584,7 +615,6 @@ canvas.addEventListener('pointerdown', (ev) => {
   keyed = false;
   tapBoard(view.toBoard(ev.clientX, ev.clientY));
 });
-undoBtn.addEventListener('click', () => { audio.unlock(); undo(); });
 $('pause').addEventListener('click', () => { audio.unlock(); audio.click(); pauseScreen(); });
 
 function cursorMove(dx: number, dy: number) {
@@ -604,8 +634,7 @@ addEventListener('keydown', (ev) => {
     if (move[k]) { cursorMove(...move[k]); ev.preventDefault(); return; }
     if (k === 'Enter' && ui.cursor) { tapBoard(ui.cursor); ev.preventDefault(); return; }
     if (k === 'Tab') { nextCab(); ev.preventDefault(); return; }
-    if (k === ' ') { finish(false, true); ev.preventDefault(); return; }
-    if (k === 'Backspace' || k === 'z') { undo(); ev.preventDefault(); return; }
+    if (k === ' ') { finish(false); ev.preventDefault(); return; }
     if (k === 'Escape' || k === 'p') { pauseScreen(); return; }
   } else if (k === 'Escape') {
     if (mode === 'pause') { mode = 'play'; show(''); dock.hidden = false; }
@@ -614,7 +643,7 @@ addEventListener('keydown', (ev) => {
   }
 });
 
-// gamepad: stick or d-pad moves the cursor, A taps, B undoes, X goes, RB next cab, Start pauses
+// gamepad: stick or d-pad moves the cursor, A taps, B or X puts the cab down (before its first flag), RB next cab, Start pauses
 const padWas: boolean[] = [];
 let padMove = 0;
 function pollPad(dt: number) {
@@ -629,8 +658,7 @@ function pollPad(dt: number) {
     padMove -= dt;
     if ((ax || ay) && padMove <= 0) { cursorMove(ax, ay); padMove = 0.12; }
     if (pressed(0) && ui.cursor) tapBoard(ui.cursor);
-    if (pressed(1)) undo();
-    if (pressed(2)) finish(false, true);
+    if (pressed(1) || pressed(2)) finish(false);
     if (pressed(5)) nextCab();
     if (pressed(9)) pauseScreen();
   } else {
@@ -648,13 +676,25 @@ function pollPad(dt: number) {
 
 let last = performance.now();
 let fcState: State | null = null, fcTick = 0;
+// slow motion eases in and out instead of snapping: 0 is full speed, 1 is fully slowed
+let slowEase = 0, wasSlow = false;
+let idleFor = 0; // seconds with a cab ready at home and nothing picked
+const smooth = (k: number) => k * k * (3 - 2 * k);
 function frame(now: number) {
   const real = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   pollPad(real);
   const running = (mode === 'play' || attract) && s.phase === 'play' && mode !== 'pause';
+  // about half a second into slow motion, a third of a second back out, with a whoosh each way
+  // a long, slow sink into slow motion and a long climb back out, so it reads as a whoosh
+  slowEase = ui.slow ? Math.min(1, slowEase + real / 1.1) : Math.max(0, slowEase - real / 0.9);
+  // cabs ready at home and nothing picked for a while: circle them until I tap one
+  const ready = mode === 'play' && !attract && ui.selected < 0 && s.phase === 'play' ? s.cabs.filter((c) => !c.path.length && !c.limp && s.owned[c.cell]).map((c) => c.id) : [];
+  idleFor = ready.length ? idleFor + real : 0;
+  ui.nudge = idleFor > 3 ? ready : [];
+  if (ui.slow !== wasSlow) { wasSlow = ui.slow; if (mode === 'play' && !attract) audio.whoosh(ui.slow); }
   if (running) {
-    acc += real * timeScale * (ui.slow ? B.slowmo : 1);
+    acc += real * timeScale * (1 + (B.slowmo - 1) * smooth(slowEase));
     while (acc >= DT) {
       acc -= DT;
       remember();
@@ -682,7 +722,7 @@ function frame(now: number) {
       ui.hint.pts = pts ? preview(s, c.id, pts) : [];
     }
   }
-  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : ui.slow ? 0.85 : 1);
+  audio.duck(mode === 'pause' || mode === 'result' ? 0.3 : Math.round((1 - 0.3 * smooth(slowEase)) * 50) / 50); // the music sinks with the slow-down
   audio.thin = ui.slow && mode === 'play';
   audio.tension = !attract && mode === 'play' && s.phase === 'play' && s.stolen >= s.level.target - 3;
   audio.ahead = attract || s.served >= s.stolen;
