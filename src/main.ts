@@ -65,8 +65,9 @@ function resize() {
   const playing = !attract;
   const compact = innerWidth < 620 || innerHeight < 500;
   const big = innerWidth >= 1600 && innerHeight >= 1000; // matches the car-screen media query in style.css
-  const top = playing ? (compact ? 54 : big ? 96 : 74) : 0;
-  const bottom = playing ? (compact ? 58 : big ? 92 : 76) : 0;
+  const short = innerHeight < 500; // a phone on its side: the bars shrink to match style.css
+  const top = playing ? (short ? 46 : compact ? 54 : big ? 96 : 74) : 0;
+  const bottom = playing ? (short ? 46 : compact ? 58 : big ? 92 : 76) : 0;
   document.body.classList.toggle('compact', compact);
   view.layout(innerWidth, innerHeight, top, bottom, s.w, s.h, dpr);
 }
